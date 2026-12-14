@@ -18,6 +18,9 @@ data/
 # Uploaded media
 uploads/
 
+# Reference folder (local only)
+SCALEUP_GITHUB.IO/
+
 # macOS / IDE
 .DS_Store
 ._*

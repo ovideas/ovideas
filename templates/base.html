@@ -7,6 +7,15 @@
     <title>{% block title %}{{ site_name }}{% endblock %}</title>
     <link rel="alternate" type="application/rss+xml" title="{{ site_name }} RSS" href="/feed.xml">
     <link rel="stylesheet" href="/static/style.css">
+    <script>
+      (function() {
+        try {
+          if (localStorage.getItem('ovideas_theme') === 'dark') {
+            document.documentElement.classList.add('theme-dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
 </head>
 <body>
     <header class="site-header">
@@ -25,13 +34,17 @@
                 {% if !is_static %}
                     <a href="/admin">Admin</a>
                 {% endif %}
-                <a href="/download" class="btn btn-nav">Unduh Ovideas</a>
+                <button type="button" class="theme-toggle" id="theme-toggle-btn" title="Mode Terang / Malam" aria-label="Ganti Tema">&#9790;</button>
+                <a href="/download" class="btn-nav">Unduh Ovideas</a>
             </nav>
         </div>
     </header>
 
-    <main class="container">
-        {% block content %}{% endblock %}
+    <main class="page-main">
+        {% block hero %}{% endblock %}
+        <div class="container">
+            {% block content %}{% endblock %}
+        </div>
     </main>
 
     <footer class="site-footer">
@@ -50,5 +63,22 @@
             </div>
         </div>
     </footer>
+
+    <script>
+      (function() {
+        var btn = document.getElementById('theme-toggle-btn');
+        if (!btn) return;
+        function syncIcon() {
+          var isDark = document.documentElement.classList.contains('theme-dark');
+          btn.innerHTML = isDark ? '&#9728;' : '&#9790;';
+        }
+        syncIcon();
+        btn.addEventListener('click', function() {
+          var isDark = document.documentElement.classList.toggle('theme-dark');
+          try { localStorage.setItem('ovideas_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+          syncIcon();
+        });
+      })();
+    </script>
 </body>
 </html>
