@@ -17,7 +17,7 @@
 
     <form method="post" action="{{ action_url }}">
         <div class="form-group">
-            <label for="title">Judul Artikel</label>
+            <label for="title">Judul</label>
             <input type="text" id="title" name="title" value="{{ post.title }}" required>
         </div>
 
@@ -27,13 +27,26 @@
         </div>
 
         <div class="form-group">
-            <label for="category_id">Kategori</label>
+            <label for="post_type">Tipe Konten</label>
+            <select id="post_type" name="post_type">
+                <option value="post" {% if post.post_type == "post" %}selected{% endif %}>Artikel (Post)</option>
+                <option value="page" {% if post.post_type == "page" %}selected{% endif %}>Halaman Statis (Page)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="category_id">Kategori (untuk Post)</label>
             <select id="category_id" name="category_id">
                 <option value="">Tanpa Kategori</option>
                 {% for cat in categories %}
                     <option value="{{ cat.id }}" {% if self.is_selected(cat.id) %}selected{% endif %}>{{ cat.name }}</option>
                 {% endfor %}
             </select>
+        </div>
+
+        <div class="form-group">
+            <label for="tags">Tag (pisahkan dengan koma)</label>
+            <input type="text" id="tags" name="tags" value="{{ tags_csv }}" placeholder="rust, sqlite, tutorial">
         </div>
 
         <div class="form-group">
@@ -51,11 +64,16 @@
         </div>
 
         <div class="form-group">
+            <label for="seo_description">SEO Meta Description (opsional)</label>
+            <input type="text" id="seo_description" name="seo_description" value="{{ post.seo_description }}" placeholder="Deskripsi singkat untuk Google & media sosial">
+        </div>
+
+        <div class="form-group">
             <label for="content">Konten (HTML atau teks)</label>
             <textarea id="content" name="content" required>{{ post.content }}</textarea>
         </div>
 
-        <button type="submit" class="btn">Simpan Artikel</button>
+        <button type="submit" class="btn">Simpan Konten</button>
     </form>
 </section>
 {% endblock %}

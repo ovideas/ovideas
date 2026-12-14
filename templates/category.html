@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}{{ category.name }} — {{ site_name }}{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <h1>Kategori: {{ category.name }}</h1>
+    {% if !category.description.is_empty() %}
+        <p>{{ category.description }}</p>
+    {% endif %}
+    <div class="category-bar">
+        <a href="/" class="badge">Semua</a>
+        {% for cat in categories %}
+            <a href="/category/{{ cat.slug }}" class="badge">{{ cat.name }}</a>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="post-list">
+    {% if posts.is_empty() %}
+        <p class="empty">Belum ada artikel di kategori ini.</p>
+    {% else %}
+        {% for post in posts %}
+        <article class="post-card">
+            <div class="meta">
+                <span>Oleh {{ post.author_name }}</span>
+                {% match post.published_at %}
+                    {% when Some with (date) %}
+                        <span>· {{ date }}</span>
+                    {% when None %}
+                {% endmatch %}
+            </div>
+            <h2><a href="/post/{{ post.slug }}">{{ post.title }}</a></h2>
+            <p>{{ post.excerpt }}</p>
+        </article>
+        {% endfor %}
+    {% endif %}
+</section>
+{% endblock %}

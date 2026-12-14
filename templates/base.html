@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="{{ meta_description }}">
     <title>{% block title %}{{ site_name }}{% endblock %}</title>
+    <link rel="alternate" type="application/rss+xml" title="{{ site_name }} RSS" href="/feed.xml">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -14,8 +16,13 @@
             </a>
             <nav>
                 <a href="/">Beranda</a>
-                <a href="/admin">Admin</a>
-                <a href="/health">Status</a>
+                {% for p in pages %}
+                    <a href="/page/{{ p.slug }}">{{ p.title }}</a>
+                {% endfor %}
+                {% if !is_static %}
+                    <a href="/admin">Admin</a>
+                {% endif %}
+                <a href="/feed.xml">RSS</a>
             </nav>
         </div>
     </header>
@@ -26,7 +33,7 @@
 
     <footer class="site-footer">
         <div class="container">
-            <p>Ditenagai oleh <strong>{{ site_name }}</strong> — Rust + Axum + SQLite.</p>
+            <p>Ditenagai oleh <strong>{{ site_name }}</strong> — Rust + Axum + SQLite. <a href="/sitemap.xml">Sitemap</a></p>
         </div>
     </footer>
 </body>

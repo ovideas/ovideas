@@ -1,34 +1,61 @@
 use askama::Template;
 use axum::{
-    extract::{Path, State},
-    http::StatusCode,
+    extract::{Path, Query, State},
+    http::{header, StatusCode},
     response::{Html, IntoResponse, Response},
     Json,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
-use crate::models::{PostDetail, PostSummary};
+use crate::models::{CategoryItem, PageLink, PostDetail, PostSummary, SitemapEntry, TagItem};
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: SqlitePool,
     pub admin_password: String,
     pub session_token: String,
+    pub site_url: String,
 }
 
 #[derive(Template)]
 #[template(path = "index.html")]
-struct IndexTemplate {
-    site_name: &'static str,
-    posts: Vec<PostSummary>,
+pub struct IndexTemplate {
+    pub site_name: &'static str,
+    pub meta_description: String,
+    pub pages: Vec<PageLink>,
+    pub categories: Vec<CategoryItem>,
+    pub posts: Vec<PostSummary>,
+    pub query: String,
+    pub is_static: bool,
 }
 
 #[derive(Template)]
 #[template(path = "post.html")]
-struct PostTemplate {
-    site_name: &'static str,
-    post: PostDetail,
+pub struct PostTemplate {
+    pub site_name: &'static str,
+    pub meta_description: String,
+    pub pages: Vec<PageLink>,
+    pub post: PostDetail,
+    pub tags: Vec<TagItem>,
+    pub is_static: bool,
+}
+
+#[derive(Template)]
+#[template(path = "category.html")]
+pub struct CategoryTemplate {
+    pub site_name: &'static str,
+    pub meta_description: String,
+    pub pages: Vec<PageLink>,
+    pub categories: Vec<CategoryItem>,
+    pub category: CategoryItem,
+    pub posts: Vec<PostSummary>,
+    pub is_static: bool,
+}
+
+#[derive(Deserialize)]
+pub struct SearchQuery {
+    pub q: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -45,8 +72,209 @@ pub async fn health() -> Json<HealthResponse> {
     })
 }
 
-/// Renders the home page with the latest published posts.
-pub async fn index(State(state): State<AppState>) -> Result<impl IntoResponse, AppError> {
+pub async fn load_nav_pages(pool: &SqlitePool) -> Result<Vec<PageLink>, sqlx::Error> {
+    sqlx::query_as::<_, PageLink>(
+        r#"
+        SELECT title, slug
+        FROM posts
+        WHERE status = 'published' AND post_type = 'page'
+        ORDER BY id ASC
+        LIMIT 8
+        "#,
+    )
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn load_categories(pool: &SqlitePool) -> Result<Vec<CategoryItem>, sqlx::Error> {
+    sqlx::query_as::<_, CategoryItem>(
+        "SELECT id, name, slug, description FROM categories ORDER BY name ASC",
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// Renders the home page with published posts and optional `?q=` search filtering.
+pub async fn index(
+    State(state): State<AppState>,
+    Query(search): Query<SearchQuery>,
+) -> Result<impl IntoResponse, AppError> {
+    let query_text = search.q.unwrap_or_default().trim().to_string();
+    let pages = load_nav_pages(&state.pool).await?;
+    let categories = load_categories(&state.pool).await?;
+
+    let posts = if query_text.is_empty() {
+        sqlx::query_as::<_, PostSummary>(
+            r#"
+            SELECT
+                p.id,
+                p.title,
+                p.slug,
+                p.excerpt,
+                p.published_at,
+                c.name AS category_name,
+                c.slug AS category_slug,
+                u.username AS author_name
+            FROM posts p
+            JOIN users u ON u.id = p.author_id
+            LEFT JOIN categories c ON c.id = p.category_id
+            WHERE p.status = 'published' AND p.post_type = 'post'
+            ORDER BY p.published_at DESC, p.id DESC
+            LIMIT 30
+            "#,
+        )
+        .fetch_all(&state.pool)
+        .await?
+    } else {
+        let like_pattern = format!("%{}%", query_text);
+        sqlx::query_as::<_, PostSummary>(
+            r#"
+            SELECT
+                p.id,
+                p.title,
+                p.slug,
+                p.excerpt,
+                p.published_at,
+                c.name AS category_name,
+                c.slug AS category_slug,
+                u.username AS author_name
+            FROM posts p
+            JOIN users u ON u.id = p.author_id
+            LEFT JOIN categories c ON c.id = p.category_id
+            WHERE p.status = 'published'
+              AND p.post_type = 'post'
+              AND (p.title LIKE ? OR p.excerpt LIKE ? OR p.content LIKE ?)
+            ORDER BY p.published_at DESC, p.id DESC
+            LIMIT 30
+            "#,
+        )
+        .bind(&like_pattern)
+        .bind(&like_pattern)
+        .bind(&like_pattern)
+        .fetch_all(&state.pool)
+        .await?
+    };
+
+    Ok(IndexTemplate {
+        site_name: "Ovideas",
+        meta_description: "Portal CMS cepat, ringan, dan aman berbasis Rust & SQLite.".to_string(),
+        pages,
+        categories,
+        posts,
+        query: query_text,
+        is_static: false,
+    })
+}
+
+/// Renders an individual published post by its URL slug.
+pub async fn post_detail(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> Result<Response, AppError> {
+    render_entry(&state.pool, &slug, "post").await
+}
+
+/// Renders an individual published static page by its URL slug.
+pub async fn page_detail(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> Result<Response, AppError> {
+    render_entry(&state.pool, &slug, "page").await
+}
+
+async fn render_entry(
+    pool: &SqlitePool,
+    slug: &str,
+    expected_type: &str,
+) -> Result<Response, AppError> {
+    let pages = load_nav_pages(pool).await?;
+    let post = sqlx::query_as::<_, PostDetail>(
+        r#"
+        SELECT
+            p.id,
+            p.title,
+            p.slug,
+            p.excerpt,
+            p.seo_description,
+            p.content,
+            p.post_type,
+            p.published_at,
+            c.name AS category_name,
+            c.slug AS category_slug,
+            u.username AS author_name
+        FROM posts p
+        JOIN users u ON u.id = p.author_id
+        LEFT JOIN categories c ON c.id = p.category_id
+        WHERE p.slug = ? AND p.status = 'published' AND p.post_type = ?
+        LIMIT 1
+        "#,
+    )
+    .bind(slug)
+    .bind(expected_type)
+    .fetch_optional(pool)
+    .await?;
+
+    match post {
+        Some(post) => {
+            let tags = sqlx::query_as::<_, TagItem>(
+                r#"
+                SELECT t.id, t.name, t.slug
+                FROM tags t
+                JOIN post_tags pt ON pt.tag_id = t.id
+                WHERE pt.post_id = ?
+                ORDER BY t.name ASC
+                "#,
+            )
+            .bind(post.id)
+            .fetch_all(pool)
+            .await?;
+
+            let meta_description = if !post.seo_description.is_empty() {
+                post.seo_description.clone()
+            } else {
+                post.excerpt.clone()
+            };
+
+            Ok(PostTemplate {
+                site_name: "Ovideas",
+                meta_description,
+                pages,
+                post,
+                tags,
+                is_static: false,
+            }
+            .into_response())
+        }
+        None => Ok((
+            StatusCode::NOT_FOUND,
+            Html("<h1>404 - Halaman tidak ditemukan</h1>"),
+        )
+            .into_response()),
+    }
+}
+
+/// Renders published posts filtered by category slug.
+pub async fn category_archive(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> Result<Response, AppError> {
+    let pages = load_nav_pages(&state.pool).await?;
+    let categories = load_categories(&state.pool).await?;
+    let category = sqlx::query_as::<_, CategoryItem>(
+        "SELECT id, name, slug, description FROM categories WHERE slug = ? LIMIT 1",
+    )
+    .bind(&slug)
+    .fetch_optional(&state.pool)
+    .await?;
+
+    let Some(category) = category else {
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Html("<h1>404 - Kategori tidak ditemukan</h1>"),
+        )
+            .into_response());
+    };
+
     let posts = sqlx::query_as::<_, PostSummary>(
         r#"
         SELECT
@@ -56,59 +284,121 @@ pub async fn index(State(state): State<AppState>) -> Result<impl IntoResponse, A
             p.excerpt,
             p.published_at,
             c.name AS category_name,
+            c.slug AS category_slug,
             u.username AS author_name
         FROM posts p
         JOIN users u ON u.id = p.author_id
         LEFT JOIN categories c ON c.id = p.category_id
-        WHERE p.status = 'published' AND p.post_type = 'post'
+        WHERE p.status = 'published' AND p.post_type = 'post' AND c.id = ?
         ORDER BY p.published_at DESC, p.id DESC
-        LIMIT 20
         "#,
     )
+    .bind(category.id)
     .fetch_all(&state.pool)
     .await?;
 
-    Ok(IndexTemplate {
+    let meta_description = if category.description.is_empty() {
+        format!("Arsip artikel kategori {}", category.name)
+    } else {
+        category.description.clone()
+    };
+
+    Ok(CategoryTemplate {
         site_name: "Ovideas",
+        meta_description,
+        pages,
+        categories,
+        category,
         posts,
-    })
+        is_static: false,
+    }
+    .into_response())
 }
 
-/// Renders an individual published post by its URL slug.
-pub async fn post_detail(
-    State(state): State<AppState>,
-    Path(slug): Path<String>,
-) -> Result<Response, AppError> {
-    let post = sqlx::query_as::<_, PostDetail>(
+/// Builds XML sitemap string (shared by live route and static exporter).
+pub fn build_sitemap_xml(site_url: &str, entries: &[SitemapEntry], categories: &[CategoryItem]) -> String {
+    let base = site_url.trim_end_matches('/');
+    let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    xml.push_str("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+    xml.push_str(&format!("  <url><loc>{}/</loc></url>\n", base));
+
+    for cat in categories {
+        xml.push_str(&format!("  <url><loc>{}/category/{}</loc></url>\n", base, cat.slug));
+    }
+
+    for item in entries {
+        let prefix = if item.post_type == "page" { "page" } else { "post" };
+        xml.push_str(&format!(
+            "  <url><loc>{}/{}/{}</loc><lastmod>{}</lastmod></url>\n",
+            base,
+            prefix,
+            item.slug,
+            item.updated_at.replace(' ', "T")
+        ));
+    }
+
+    xml.push_str("</urlset>\n");
+    xml
+}
+
+/// Builds RSS 2.0 feed XML string (shared by live route and static exporter).
+pub fn build_rss_xml(site_url: &str, entries: &[SitemapEntry]) -> String {
+    let base = site_url.trim_end_matches('/');
+    let mut rss = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    rss.push_str("<rss version=\"2.0\">\n<channel>\n");
+    rss.push_str("  <title>Ovideas</title>\n");
+    rss.push_str(&format!("  <link>{}/</link>\n", base));
+    rss.push_str("  <description>Portal CMS cepat dan ringan berbasis Rust dan SQLite.</description>\n");
+
+    for item in entries.iter().filter(|e| e.post_type == "post") {
+        let link = format!("{}/post/{}", base, item.slug);
+        rss.push_str("  <item>\n");
+        rss.push_str(&format!("    <title>{}</title>\n", escape_xml(&item.title)));
+        rss.push_str(&format!("    <link>{}</link>\n", link));
+        rss.push_str(&format!("    <guid>{}</guid>\n", link));
+        rss.push_str(&format!("    <description>{}</description>\n", escape_xml(&item.excerpt)));
+        rss.push_str("  </item>\n");
+    }
+
+    rss.push_str("</channel>\n</rss>\n");
+    rss
+}
+
+fn escape_xml(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+/// Serves `/sitemap.xml` dynamically.
+pub async fn sitemap_xml(State(state): State<AppState>) -> Result<Response, AppError> {
+    let entries = load_sitemap_entries(&state.pool).await?;
+    let categories = load_categories(&state.pool).await?;
+    let body = build_sitemap_xml(&state.site_url, &entries, &categories);
+    Ok(([(header::CONTENT_TYPE, "application/xml; charset=utf-8")], body).into_response())
+}
+
+/// Serves `/feed.xml` RSS 2.0 feed dynamically.
+pub async fn feed_xml(State(state): State<AppState>) -> Result<Response, AppError> {
+    let entries = load_sitemap_entries(&state.pool).await?;
+    let body = build_rss_xml(&state.site_url, &entries);
+    Ok(([(header::CONTENT_TYPE, "application/rss+xml; charset=utf-8")], body).into_response())
+}
+
+pub async fn load_sitemap_entries(pool: &SqlitePool) -> Result<Vec<SitemapEntry>, sqlx::Error> {
+    sqlx::query_as::<_, SitemapEntry>(
         r#"
-        SELECT
-            p.id,
-            p.title,
-            p.slug,
-            p.excerpt,
-            p.content,
-            p.published_at,
-            c.name AS category_name,
-            u.username AS author_name
-        FROM posts p
-        JOIN users u ON u.id = p.author_id
-        LEFT JOIN categories c ON c.id = p.category_id
-        WHERE p.slug = ? AND p.status = 'published'
-        LIMIT 1
+        SELECT title, slug, excerpt, post_type, updated_at
+        FROM posts
+        WHERE status = 'published'
+        ORDER BY published_at DESC, id DESC
         "#,
     )
-    .bind(&slug)
-    .fetch_optional(&state.pool)
-    .await?;
-
-    match post {
-        Some(post) => Ok(PostTemplate {
-            site_name: "Ovideas",
-            post,
-        }
-        .into_response()),
-        None => Ok((StatusCode::NOT_FOUND, Html("<h1>404 - Artikel tidak ditemukan</h1>")).into_response()),
-    }
+    .fetch_all(pool)
+    .await
 }
 
 /// Unified error type converting database failures into HTTP 500 responses.

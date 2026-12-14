@@ -7,7 +7,12 @@
     <div class="meta">
         {% match post.category_name %}
             {% when Some with (cat) %}
-                <span class="badge">{{ cat }}</span>
+                {% match post.category_slug %}
+                    {% when Some with (cslug) %}
+                        <a href="/category/{{ cslug }}" class="badge">{{ cat }}</a>
+                    {% when None %}
+                        <span class="badge">{{ cat }}</span>
+                {% endmatch %}
             {% when None %}
         {% endmatch %}
         <span>Oleh {{ post.author_name }}</span>
@@ -21,6 +26,13 @@
     <div class="post-body">
         {{ post.content|safe }}
     </div>
+    {% if !tags.is_empty() %}
+    <div class="tag-list">
+        {% for tag in tags %}
+            <span class="badge badge-draft">#{{ tag.name }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
     <p class="back-link"><a href="/">&larr; Kembali ke Beranda</a></p>
 </article>
 {% endblock %}

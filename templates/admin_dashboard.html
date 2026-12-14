@@ -6,27 +6,37 @@
 <section class="admin-panel">
     <div class="admin-header">
         <div>
-            <h1 style="margin: 0;">Kelola Artikel</h1>
-            <p style="margin: 0.25rem 0 0; color: var(--muted);">Total: {{ posts.len() }} artikel</p>
+            <h1 style="margin: 0;">Kelola Konten</h1>
+            <p style="margin: 0.25rem 0 0; color: var(--muted);">Total: {{ posts.len() }} artikel & halaman</p>
         </div>
-        <div class="actions">
-            <a href="/admin/posts/new" class="btn">+ Tulis Artikel</a>
+        <div class="actions" style="flex-wrap: wrap;">
+            <a href="/admin/posts/new" class="btn">+ Tulis Konten</a>
+            <a href="/admin/categories" class="btn btn-secondary">Kategori</a>
+            <form method="post" action="/admin/export" style="margin: 0;">
+                <button type="submit" class="btn" style="background: var(--sky);">Export Static (ovideas.github.io)</button>
+            </form>
             <form method="post" action="/admin/logout" style="margin: 0;">
                 <button type="submit" class="btn btn-secondary">Keluar</button>
             </form>
         </div>
     </div>
 
+    {% match notice %}
+        {% when Some with (msg) %}
+            <div class="alert-success">{{ msg }}</div>
+        {% when None %}
+    {% endmatch %}
+
     {% if posts.is_empty() %}
-        <p>Belum ada artikel. Klik <strong>+ Tulis Artikel</strong> untuk memulai.</p>
+        <p>Belum ada konten. Klik <strong>+ Tulis Konten</strong> untuk memulai.</p>
     {% else %}
         <table class="admin-table">
             <thead>
                 <tr>
                     <th>Judul</th>
+                    <th>Tipe</th>
                     <th>Status</th>
                     <th>Kategori</th>
-                    <th>Diperbarui</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -35,8 +45,9 @@
                 <tr>
                     <td>
                         <strong>{{ post.title }}</strong><br>
-                        <small style="color: var(--muted);">/post/{{ post.slug }}</small>
+                        <small style="color: var(--muted);">/{% if post.post_type == "page" %}page{% else %}post{% endif %}/{{ post.slug }}</small>
                     </td>
+                    <td>{{ post.post_type }}</td>
                     <td>
                         {% if post.status == "published" %}
                             <span class="badge">published</span>
@@ -50,11 +61,10 @@
                             {% when None %}-
                         {% endmatch %}
                     </td>
-                    <td>{{ post.updated_at }}</td>
                     <td>
                         <div class="actions">
                             <a href="/admin/posts/{{ post.id }}/edit" class="btn btn-secondary">Edit</a>
-                            <form method="post" action="/admin/posts/{{ post.id }}/delete" style="margin: 0;" onsubmit="return confirm('Hapus artikel ini?');">
+                            <form method="post" action="/admin/posts/{{ post.id }}/delete" style="margin: 0;" onsubmit="return confirm('Hapus konten ini?');">
                                 <button type="submit" class="btn btn-danger">Hapus</button>
                             </form>
                         </div>

@@ -6,18 +6,40 @@
 <section class="hero">
     <h1>{{ site_name }}</h1>
     <p>Portal CMS cepat, ringan, dan aman dalam satu binary Rust + SQLite.</p>
+
+    <form class="search-bar" method="get" action="/" onsubmit="return ovideasStaticSearch(event)">
+        <input type="search" id="search-input" name="q" value="{{ query }}" placeholder="Cari artikel...">
+        <button type="submit" class="btn">Cari</button>
+        {% if !query.is_empty() %}
+            <a href="/" class="btn btn-secondary">Reset</a>
+        {% endif %}
+    </form>
+
+    {% if !categories.is_empty() %}
+    <div class="category-bar">
+        <a href="/" class="badge">Semua</a>
+        {% for cat in categories %}
+            <a href="/category/{{ cat.slug }}" class="badge">{{ cat.name }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
 </section>
 
-<section class="post-list">
+<section class="post-list" id="post-list">
     {% if posts.is_empty() %}
-        <p class="empty">Belum ada artikel yang diterbitkan.</p>
+        <p class="empty">Tidak ada artikel yang cocok.</p>
     {% else %}
         {% for post in posts %}
         <article class="post-card">
             <div class="meta">
                 {% match post.category_name %}
                     {% when Some with (cat) %}
-                        <span class="badge">{{ cat }}</span>
+                        {% match post.category_slug %}
+                            {% when Some with (cslug) %}
+                                <a href="/category/{{ cslug }}" class="badge">{{ cat }}</a>
+                            {% when None %}
+                                <span class="badge">{{ cat }}</span>
+                        {% endmatch %}
                     {% when None %}
                 {% endmatch %}
                 <span>Oleh {{ post.author_name }}</span>
@@ -33,4 +55,39 @@
         {% endfor %}
     {% endif %}
 </section>
+
+{% if is_static %}
+<script>
+async function ovideasStaticSearch(event) {
+    event.preventDefault();
+    const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+    const list = document.getElementById('post-list');
+    if (!q) {
+        window.location.href = '/';
+        return false;
+    }
+    const res = await fetch('/search.json');
+    const items = await res.json();
+    const matches = items.filter(item =>
+        item.post_type === 'post' &&
+        (item.title.toLowerCase().includes(q) || item.excerpt.toLowerCase().includes(q))
+    );
+    if (matches.length === 0) {
+        list.innerHTML = '<p class="empty">Tidak ada artikel yang cocok dengan "' + q.replace(/</g, '&lt;') + '".</p>';
+        return false;
+    }
+    list.innerHTML = matches.map(item => `
+        <article class="post-card">
+            <h2><a href="/post/${item.slug}">${item.title}</a></h2>
+            <p>${item.excerpt}</p>
+        </article>
+    `).join('');
+    return false;
+}
+</script>
+{% else %}
+<script>
+function ovideasStaticSearch() { return true; }
+</script>
+{% endif %}
 {% endblock %}

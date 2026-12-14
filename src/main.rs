@@ -1,5 +1,6 @@
 mod admin;
 mod db;
+mod exporter;
 mod models;
 mod routes;
 
@@ -34,6 +35,8 @@ async fn main() {
         .unwrap_or_else(|_| "admin123".to_string());
     let session_token = std::env::var("SESSION_SECRET")
         .unwrap_or_else(|_| "ovideas-dev-secret-change-me".to_string());
+    let site_url = std::env::var("SITE_URL")
+        .unwrap_or_else(|_| "https://ovideas.github.io".to_string());
 
     let pool = db::init_pool(&database_url)
         .await
@@ -43,15 +46,23 @@ async fn main() {
         pool,
         admin_password,
         session_token,
+        site_url,
     };
 
     let app = Router::new()
         .route("/", get(routes::index))
         .route("/post/:slug", get(routes::post_detail))
+        .route("/page/:slug", get(routes::page_detail))
+        .route("/category/:slug", get(routes::category_archive))
+        .route("/sitemap.xml", get(routes::sitemap_xml))
+        .route("/feed.xml", get(routes::feed_xml))
         .route("/health", get(routes::health))
         .route("/admin", get(admin::dashboard))
         .route("/admin/login", get(admin::login_page).post(admin::login_submit))
         .route("/admin/logout", post(admin::logout))
+        .route("/admin/export", post(admin::export_static))
+        .route("/admin/categories", get(admin::categories_page).post(admin::create_category))
+        .route("/admin/categories/:id/delete", post(admin::delete_category))
         .route("/admin/posts/new", get(admin::new_post_page).post(admin::create_post))
         .route("/admin/posts/:id/edit", get(admin::edit_post_page).post(admin::update_post))
         .route("/admin/posts/:id/delete", post(admin::delete_post))
