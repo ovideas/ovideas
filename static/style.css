@@ -62,11 +62,10 @@ main.page-main {
 }
 
 .brand-logo {
-    height: 76px;
+    height: 36px;
     width: auto;
     display: block;
     object-fit: contain;
-    margin: -10px 0;
 }
 
 nav {
@@ -121,11 +120,90 @@ nav a:hover {
     background: #e2e8f0;
 }
 
-/* Full-Bleed Gradient Hero (ScaleUp-style 12-col grid) */
-.hero-banner {
-    background: linear-gradient(135deg, #072636 0%, #0E7DA7 55%, #1FABE1 100%);
-    color: #ffffff;
-    padding: 3.75rem 0;
+/* Original Modern Airy Hero */
+.modern-hero {
+    background:
+        radial-gradient(circle at 15% 15%, rgba(31, 171, 225, 0.14), transparent 45%),
+        radial-gradient(circle at 85% 20%, rgba(255, 219, 7, 0.18), transparent 40%),
+        var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 4rem 0 3.5rem;
+}
+
+.hero-center {
+    text-align: center;
+}
+
+.pill {
+    display: inline-block;
+    background: #e0f2fe;
+    color: var(--cerulean);
+    font-weight: 800;
+    font-size: 0.78rem;
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    margin-bottom: 1rem;
+}
+
+.modern-hero h1 {
+    font-size: clamp(2.1rem, 4.2vw, 3.25rem);
+    font-weight: 900;
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+    max-width: 780px;
+    margin: 0 auto 1rem;
+}
+
+.modern-hero .hero-lead {
+    color: var(--muted);
+    font-size: 1.06rem;
+    line-height: 1.7;
+    max-width: 660px;
+    margin: 0 auto 1.75rem;
+}
+
+.btn-lg {
+    padding: 0.8rem 1.35rem;
+    border-radius: 12px;
+    font-size: 0.95rem;
+}
+
+.bento-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+    margin-top: 2.75rem;
+    text-align: left;
+}
+
+.bento-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.25rem 1.35rem;
+}
+
+.bento-num {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--cerulean);
+    background: #e0f2fe;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    margin-bottom: 0.55rem;
+}
+
+.bento-card h3 {
+    margin: 0 0 0.3rem;
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+
+.bento-card p {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--muted);
 }
 
 .hero-grid {
@@ -667,7 +745,9 @@ html.theme-dark .btn-secondary:hover {
     background: #1e4b7a;
 }
 
-html.theme-dark .badge {
+html.theme-dark .badge,
+html.theme-dark .pill,
+html.theme-dark .bento-num {
     background: #123962;
     color: #7dd3fc;
 }
