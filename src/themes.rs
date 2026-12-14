@@ -7,9 +7,8 @@ fn escape_html(raw: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// Renders a complete, standalone website preview for each theme slug using live SQLite data.
-/// Follows the WordPress Free vs Pro model: Free themes render a complete, polished website
-/// while reserving advanced Pro modules (e.g., interactive portals, citation engines, cart) for Pro.
+/// Renders a complete, modern standalone website preview for each theme slug using live SQLite data
+/// enriched with realistic showcase entries and editorial photography.
 pub fn render_theme_preview(
     slug: &str,
     posts: &[PostSummary],
@@ -24,29 +23,74 @@ pub fn render_theme_preview(
     }
 }
 
-fn render_university(posts: &[PostSummary], categories: &[CategoryItem]) -> String {
-    let mut cards = String::new();
+fn merge_showcase_posts(posts: &[PostSummary], defaults: &[(&str, &str, &str, &str)]) -> Vec<(String, String, String, String, String)> {
+    let mut items = Vec::new();
     for p in posts.iter().take(6) {
-        let cat = p.category_name.as_deref().unwrap_or("Akademik");
-        let date = p.published_at.as_deref().unwrap_or("Terbaru");
+        items.push((
+            p.title.clone(),
+            p.excerpt.clone(),
+            p.category_name.clone().unwrap_or_else(|| "Umum".to_string()),
+            p.published_at.clone().unwrap_or_else(|| "14 Des 2026".to_string()),
+            format!("/post/{}", p.slug),
+        ));
+    }
+    for (title, excerpt, cat, date) in defaults {
+        if items.len() >= 6 {
+            break;
+        }
+        items.push((
+            (*title).to_string(),
+            (*excerpt).to_string(),
+            (*cat).to_string(),
+            (*date).to_string(),
+            "#".to_string(),
+        ));
+    }
+    items
+}
+
+fn render_university(posts: &[PostSummary], categories: &[CategoryItem]) -> String {
+    let sample = [
+        (
+            "Penerimaan Mahasiswa Baru Gelombang I Tahun Akademik 2027/2028 Resmi Dibuka",
+            "Universitas Nusantara membuka jalur prestasi akademik, riset, dan beasiswa penuh bagi calon mahasiswa di 35 program studi.",
+            "Admisi",
+            "12 Des 2026",
+        ),
+        (
+            "Tim Riset Informatika Raih Medali Emas Kompetisi Inovasi AI Nasional",
+            "Purwarupa sistem deteksi dini bencana berbasis sensor IoT berhasil menyisihkan 120 tim perguruan tinggi se-Indonesia.",
+            "Prestasi",
+            "10 Des 2026",
+        ),
+        (
+            "Kolaborasi Pertukaran Pelajar dengan 12 Universitas Mitra di Asia & Eropa",
+            "Program mobilitas internasional semester genap memberikan kesempatan riset dan kredit transfer penuh bagi mahasiswa aktif.",
+            "Internasional",
+            "08 Des 2026",
+        ),
+    ];
+
+    let items = merge_showcase_posts(posts, &sample);
+    let mut cards = String::new();
+    for (idx, (title, excerpt, cat, date, href)) in items.iter().take(3).enumerate() {
+        let img = if idx % 2 == 0 { "/static/previews/campus.jpg" } else { "/static/previews/journal.jpg" };
         cards.push_str(&format!(
             r##"<article class="news-card">
-                <div class="news-thumb"><span>{cat}</span></div>
+                <div class="news-img-wrap"><img src="{img}" alt="{title}"><span class="news-tag">{cat}</span></div>
                 <div class="news-body">
                     <div class="news-date">{date}</div>
-                    <h3><a href="/post/{slug}">{title}</a></h3>
+                    <h3><a href="{href}">{title}</a></h3>
                     <p>{excerpt}</p>
                 </div>
             </article>"##,
+            img = img,
             cat = escape_html(cat),
             date = escape_html(date),
-            slug = escape_html(&p.slug),
-            title = escape_html(&p.title),
-            excerpt = escape_html(&p.excerpt)
+            href = escape_html(href),
+            title = escape_html(title),
+            excerpt = escape_html(excerpt)
         ));
-    }
-    if cards.is_empty() {
-        cards.push_str("<p>Belum ada berita kampus di database.</p>");
     }
 
     let cat_links = categories
@@ -62,44 +106,53 @@ fn render_university(posts: &[PostSummary], categories: &[CategoryItem]) -> Stri
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Universitas Nusantara — Portal Resmi Kampus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root {{ --navy:#0d2c4a; --blue:#165b9e; --gold:#eab308; --bg:#f8fafc; --text:#0f172a; --muted:#475569; }}
-  *{{box-sizing:border-box}} body{{margin:0;font-family:system-ui,-apple-system,sans-serif;color:var(--text);background:var(--bg);line-height:1.6}}
-  .wp-preview-bar{{background:#111827;color:#e5e7eb;font-size:.8rem;padding:.5rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem}}
-  .wp-preview-bar a{{color:#facc15;text-decoration:none;font-weight:700}}
-  .top-strip{{background:var(--navy);color:#cbd5e1;font-size:.8rem;padding:.45rem 1.5rem}}
-  .top-strip .inner{{max-width:1160px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem}}
-  header{{background:#fff;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:20}}
-  .nav-inner{{max-width:1160px;margin:0 auto;padding:.9rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem}}
-  .univ-brand{{display:flex;align-items:center;gap:.75rem;text-decoration:none;color:var(--navy)}}
-  .crest{{width:42px;height:42px;border-radius:10px;background:linear-gradient(135deg,var(--navy),var(--blue));color:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.1rem}}
-  .univ-brand strong{{display:block;font-size:1.05rem;line-height:1.2}} .univ-brand small{{color:var(--muted);font-size:.76rem}}
-  nav{{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center}}
+  :root {{ --navy:#0b2545; --blue:#134074; --sky:#0ea5e9; --gold:#facc15; --bg:#f8fafc; --text:#0f172a; --muted:#475569; }}
+  *{{box-sizing:border-box}} body{{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--text);background:var(--bg);line-height:1.65}}
+  .wp-preview-bar{{background:#090d16;color:#e5e7eb;font-size:.8rem;padding:.55rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;border-bottom:1px solid #1e293b}}
+  .wp-preview-bar a{{color:var(--gold);text-decoration:none;font-weight:700}}
+  .top-strip{{background:var(--navy);color:#cbd5e1;font-size:.78rem;padding:.45rem 1.5rem}}
+  .top-strip .inner{{max-width:1200px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem}}
+  header{{background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:20}}
+  .nav-inner{{max-width:1200px;margin:0 auto;padding:.85rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem}}
+  .univ-brand{{display:flex;align-items:center;gap:.8rem;text-decoration:none;color:var(--navy)}}
+  .crest{{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--navy),var(--blue));color:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.1rem;box-shadow:0 4px 12px rgba(11,37,69,.2)}}
+  .univ-brand strong{{display:block;font-size:1.08rem;line-height:1.2}} .univ-brand small{{color:var(--muted);font-size:.75rem}}
+  nav{{display:flex;gap:1.3rem;flex-wrap:wrap;align-items:center}}
   nav a{{text-decoration:none;color:var(--text);font-weight:600;font-size:.9rem}} nav a:hover{{color:var(--blue)}}
-  .hero{{background:linear-gradient(120deg,rgba(13,44,74,.96),rgba(22,91,158,.9)),linear-gradient(45deg,#0d2c4a,#165b9e);color:#fff;padding:4.5rem 1.5rem}}
-  .hero-inner{{max-width:1160px;margin:0 auto;display:grid;grid-template-columns:1.3fr 1fr;gap:2.5rem;align-items:center}}
+  .nav-cta{{background:var(--navy);color:#fff !important;padding:.5rem 1rem;border-radius:8px}}
+  .hero{{position:relative;min-height:480px;display:flex;align-items:center;color:#fff;overflow:hidden}}
+  .hero-bg{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}}
+  .hero-overlay{{position:absolute;inset:0;background:linear-gradient(95deg,rgba(11,37,69,.92) 0%,rgba(19,64,116,.78) 55%,rgba(11,37,69,.35) 100%);z-index:1}}
+  .hero-inner{{position:relative;z-index:2;max-width:1200px;width:100%;margin:0 auto;padding:4rem 1.5rem;display:grid;grid-template-columns:1.35fr 1fr;gap:2.5rem;align-items:center}}
   @media(max-width:860px){{.hero-inner{{grid-template-columns:1fr}}}}
-  .hero h1{{font-size:clamp(2rem,3.6vw,2.9rem);line-height:1.15;margin:0 0 1rem}}
-  .hero p{{color:#e2e8f0;margin:0 0 1.5rem;max-width:560px}}
-  .btn-gold{{display:inline-block;background:var(--gold);color:#0f172a;padding:.8rem 1.45rem;border-radius:8px;font-weight:800;text-decoration:none}}
-  .stats-box{{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:1rem}}
-  .stats-box div strong{{display:block;font-size:1.5rem;color:var(--gold)}} .stats-box div span{{font-size:.82rem;color:#e2e8f0}}
-  .section{{max-width:1160px;margin:3rem auto;padding:0 1.5rem}}
-  .sec-title{{margin:0 0 1.25rem;font-size:1.55rem;color:var(--navy)}}
-  .fac-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.2rem}}
-  .fac-card{{background:#fff;border:1px solid #e2e8f0;border-top:4px solid var(--blue);border-radius:10px;padding:1.35rem}}
-  .fac-card h3{{margin:0 0 .4rem;color:var(--navy);font-size:1.05rem}} .fac-card p{{margin:0;color:var(--muted);font-size:.9rem}}
-  .news-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:1.25rem}}
-  .news-card{{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden}}
-  .news-thumb{{height:130px;background:linear-gradient(135deg,#dbeafe,#eff6ff);display:flex;align-items:flex-end;padding:.85rem}}
-  .news-thumb span{{background:var(--navy);color:#fff;font-size:.75rem;font-weight:700;padding:.2rem .6rem;border-radius:999px}}
-  .news-body{{padding:1.25rem}} .news-date{{font-size:.78rem;color:var(--muted)}}
-  .news-body h3{{margin:.35rem 0 .5rem;font-size:1.08rem}} .news-body h3 a{{color:var(--navy);text-decoration:none}}
+  .hero-badge{{display:inline-block;background:rgba(250,204,21,.18);border:1px solid rgba(250,204,21,.45);color:var(--gold);padding:.3rem .8rem;border-radius:999px;font-size:.78rem;font-weight:700;margin-bottom:.9rem}}
+  .hero h1{{font-size:clamp(2rem,3.8vw,3.1rem);line-height:1.12;margin:0 0 1rem;font-weight:800;letter-spacing:-.02em}}
+  .hero p{{color:#e2e8f0;margin:0 0 1.6rem;max-width:560px;font-size:1.02rem}}
+  .btn-gold{{display:inline-block;background:var(--gold);color:#0f172a;padding:.85rem 1.5rem;border-radius:10px;font-weight:800;text-decoration:none;box-shadow:0 10px 24px -8px rgba(0,0,0,.45)}}
+  .stats-box{{background:rgba(255,255,255,.12);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.22);border-radius:18px;padding:1.6rem;display:grid;grid-template-columns:1fr 1fr;gap:1.1rem}}
+  .stats-box div strong{{display:block;font-size:1.65rem;color:var(--gold);font-weight:800}} .stats-box div span{{font-size:.82rem;color:#f1f5f9}}
+  .section{{max-width:1200px;margin:3.5rem auto;padding:0 1.5rem}}
+  .sec-head{{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem}}
+  .sec-title{{margin:0;font-size:1.7rem;color:var(--navy);font-weight:800;letter-spacing:-.02em}}
+  .fac-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1.25rem}}
+  .fac-card{{background:#fff;border:1px solid #e2e8f0;border-top:4px solid var(--blue);border-radius:14px;padding:1.5rem;box-shadow:0 4px 16px -8px rgba(15,23,42,.08)}}
+  .fac-card h3{{margin:0 0 .45rem;color:var(--navy);font-size:1.08rem}} .fac-card p{{margin:0;color:var(--muted);font-size:.9rem}}
+  .news-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.35rem}}
+  .news-card{{background:#fff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px -10px rgba(15,23,42,.1);transition:transform .15s ease}}
+  .news-card:hover{{transform:translateY(-3px)}}
+  .news-img-wrap{{position:relative;height:190px;overflow:hidden}}
+  .news-img-wrap img{{width:100%;height:100%;object-fit:cover;display:block}}
+  .news-tag{{position:absolute;top:12px;left:12px;background:var(--navy);color:#fff;font-size:.74rem;font-weight:700;padding:.25rem .7rem;border-radius:999px}}
+  .news-body{{padding:1.35rem}} .news-date{{font-size:.78rem;color:var(--muted);font-weight:600}}
+  .news-body h3{{margin:.4rem 0 .5rem;font-size:1.1rem;line-height:1.35}} .news-body h3 a{{color:var(--navy);text-decoration:none}}
   .news-body p{{margin:0;color:var(--muted);font-size:.9rem}}
-  footer{{background:var(--navy);color:#cbd5e1;padding:3rem 1.5rem;margin-top:4rem}}
-  .foot-grid{{max-width:1160px;margin:0 auto;display:grid;grid-template-columns:2fr 1fr 1fr;gap:2rem}}
-  @media(max-width:768px){{.foot-grid{{grid-template-columns:1fr}}}}
-  footer h4{{color:#fff;margin:0 0 .75rem}} footer a{{display:block;color:#cbd5e1;text-decoration:none;margin-bottom:.35rem;font-size:.9rem}}
+  footer{{background:var(--navy);color:#cbd5e1;padding:3.5rem 1.5rem;margin-top:4rem}}
+  .foot-grid{{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:2rem}}
+  @media(max-width:860px){{.foot-grid{{grid-template-columns:1fr}}}}
+  footer h4{{color:#fff;margin:0 0 .85rem;font-size:1rem}} footer a{{display:block;color:#cbd5e1;text-decoration:none;margin-bottom:.4rem;font-size:.88rem}}
 </style>
 </head>
 <body>
@@ -107,7 +160,7 @@ fn render_university(posts: &[PostSummary], categories: &[CategoryItem]) -> Stri
   <span>Preview Tema: <strong>Ovideas University (Free Edition)</strong> &mdash; Fitur Pro: Portal PMB Online &amp; Direktori Dosen</span>
   <div><a href="/templates/download/university">Download ZIP (Gratis)</a> &middot; <a href="/templates">&larr; Kembali</a></div>
 </div>
-<div class="top-strip"><div class="inner"><span>Admisi &amp; Informasi Akademik: (021) 555-0192 &bull; humas@nusantara.ac.id</span><span>Portal Mahasiswa &bull; E-Library &bull; Jurnal</span></div></div>
+<div class="top-strip"><div class="inner"><span>Admisi &amp; Informasi Akademik: (021) 555-0192 &bull; humas@nusantara.ac.id</span><span>Portal Mahasiswa &bull; E-Library &bull; Jurnal Riset</span></div></div>
 <header>
   <div class="nav-inner">
     <a href="#" class="univ-brand"><div class="crest">UN</div><div><strong>Universitas Nusantara</strong><small>Unggul, Berintegritas, Mendunia</small></div></a>
@@ -115,42 +168,46 @@ fn render_university(posts: &[PostSummary], categories: &[CategoryItem]) -> Stri
       <a href="#fakultas">Fakultas</a>
       <a href="#berita">Berita</a>
       {cat_links}
-      <a href="#kontak">Kontak</a>
+      <a href="#kontak" class="nav-cta">Pendaftaran PMB</a>
     </nav>
   </div>
 </header>
 <section class="hero">
+  <img src="/static/previews/campus.jpg" alt="Kampus Universitas Nusantara" class="hero-bg">
+  <div class="hero-overlay"></div>
   <div class="hero-inner">
     <div>
+      <span class="hero-badge">Akreditasi Institusi Unggul</span>
       <h1>Membentuk Pemimpin &amp; Inovator Berdaya Saing Global</h1>
-      <p>Temukan lebih dari 35 program studi terakreditasi unggul dengan kurikulum berbasis riset, kolaborasi industri, dan beasiswa penuh.</p>
+      <p>Temukan 35+ program studi terakreditasi dengan kurikulum berbasis riset, kolaborasi industri internasional, dan program beasiswa penuh.</p>
       <a href="#fakultas" class="btn-gold">Jelajahi Program Studi</a>
     </div>
     <div class="stats-box">
       <div><strong>35+</strong><span>Program Studi</span></div>
       <div><strong>18.400</strong><span>Mahasiswa Aktif</span></div>
       <div><strong>94%</strong><span>Serapan Lulusan</span></div>
-      <div><strong>Unggul</strong><span>Akreditasi Institusi</span></div>
+      <div><strong>#12</strong><span>Peringkat Riset Nasional</span></div>
     </div>
   </div>
 </section>
 <section class="section" id="fakultas">
-  <h2 class="sec-title">Fakultas &amp; Sekolah Vokasi</h2>
+  <div class="sec-head"><h2 class="sec-title">Fakultas &amp; Sekolah Vokasi</h2></div>
   <div class="fac-grid">
-    <div class="fac-card"><h3>Fakultas Teknik &amp; Informatika</h3><p>Informatika, Sistem Informasi, Teknik Elektro, dan Rekayasa Data.</p></div>
-    <div class="fac-card"><h3>Fakultas Ekonomi &amp; Bisnis</h3><p>Manajemen Digital, Akuntansi Publik, dan Ekonomi Syariah.</p></div>
-    <div class="fac-card"><h3>Fakultas Ilmu Sosial &amp; Hukum</h3><p>Ilmu Hukum, Administrasi Publik, dan Ilmu Komunikasi.</p></div>
-    <div class="fac-card"><h3>Sekolah Pascasarjana</h3><p>Program Magister dan Doktor lintas disiplin ilmu terapan.</p></div>
+    <div class="fac-card"><h3>Fakultas Teknik &amp; Informatika</h3><p>Informatika, Sistem Informasi, Teknik Elektro, dan Sains Data Terapan.</p></div>
+    <div class="fac-card"><h3>Fakultas Ekonomi &amp; Bisnis</h3><p>Manajemen Digital, Akuntansi Publik, dan Kewirausahaan Global.</p></div>
+    <div class="fac-card"><h3>Fakultas Ilmu Sosial &amp; Hukum</h3><p>Ilmu Hukum, Administrasi Publik, dan Ilmu Komunikasi Digital.</p></div>
+    <div class="fac-card"><h3>Sekolah Pascasarjana</h3><p>Program Magister dan Doktor lintas disiplin ilmu riset terapan.</p></div>
   </div>
 </section>
 <section class="section" id="berita">
-  <h2 class="sec-title">Berita &amp; Pengumuman Kampus</h2>
+  <div class="sec-head"><h2 class="sec-title">Berita &amp; Pengumuman Kampus</h2></div>
   <div class="news-grid">{cards}</div>
 </section>
 <footer id="kontak">
   <div class="foot-grid">
-    <div><h4>Universitas Nusantara</h4><p style="font-size:.9rem;margin:0">Jl. Pendidikan Raya No. 10, Kampus Terpadu Nusantara. Melayani pendidikan tinggi berkualitas sejak 1988.</p></div>
+    <div><h4>Universitas Nusantara</h4><p style="font-size:.88rem;margin:0">Jl. Pendidikan Raya No. 10, Kampus Terpadu Nusantara. Melayani pendidikan tinggi berkualitas sejak 1988.</p></div>
     <div><h4>Akademik</h4><a href="#fakultas">Program Sarjana</a><a href="#fakultas">Pascasarjana</a><a href="#berita">Kalender Akademik</a></div>
+    <div><h4>Layanan</h4><a href="#berita">Beasiswa</a><a href="#berita">Perpustakaan</a><a href="#kontak">Admisi PMB</a></div>
     <div><h4>Tautan</h4><a href="#berita">Berita Kampus</a><a href="#kontak">Hubungi Kami</a><a href="/templates">Ovideas Theme</a></div>
   </div>
 </footer>
@@ -162,25 +219,57 @@ fn render_university(posts: &[PostSummary], categories: &[CategoryItem]) -> Stri
 }
 
 fn render_news(posts: &[PostSummary], categories: &[CategoryItem]) -> String {
-    let lead = posts.first();
-    let lead_title = lead.map(|p| escape_html(&p.title)).unwrap_or_else(|| "Transformasi Media Digital Modern".to_string());
-    let lead_excerpt = lead.map(|p| escape_html(&p.excerpt)).unwrap_or_default();
-    let lead_slug = lead.map(|p| escape_html(&p.slug)).unwrap_or_default();
+    let sample = [
+        (
+            "Transformasi Media Digital: Kecepatan & Kepercayaan Jadi Kunci Utama Pembaca",
+            "Redaksi modern kini memprioritaskan pengalaman baca bebas gangguan iklan berat dan waktu muat di bawah satu detik.",
+            "Teknologi",
+            "14 Des 2026",
+        ),
+        (
+            "Ekonomi Digital Asia Tenggara Diproyeksikan Tumbuh 22% pada Tahun Mendatang",
+            "Sektor layanan cloud, pembayaran digital, dan pendidikan daring menjadi motor pertumbuhan terbesar.",
+            "Ekonomi",
+            "13 Des 2026",
+        ),
+        (
+            "Inovasi Infrastruktur Kota Pintar Mulai Diterapkan di Lima Kota Metropolitan",
+            "Integrasi sensor lalu lintas dan layanan publik berbasis web memangkas waktu tunggu warga hingga 40 persen.",
+            "Nasional",
+            "12 Des 2026",
+        ),
+        (
+            "Jurnalisme Data: Cara Baru Menyajikan Liputan Investigasi yang Interaktif",
+            "Visualisasi data terbuka membantu publik memahami kebijakan anggaran secara transparan dan akurat.",
+            "Opini",
+            "11 Des 2026",
+        ),
+    ];
+
+    let items = merge_showcase_posts(posts, &sample);
+    let (lead_title, lead_excerpt, lead_cat, lead_date, lead_href) = &items[0];
 
     let mut grid_html = String::new();
     let mut side_html = String::new();
-    for (idx, p) in posts.iter().enumerate() {
-        let slug = escape_html(&p.slug);
-        let title = escape_html(&p.title);
-        let excerpt = escape_html(&p.excerpt);
-        let cat = escape_html(p.category_name.as_deref().unwrap_or("Nasional"));
-        grid_html.push_str(&format!(
-            "<article class=\"mini-card\"><span class=\"cat\">{cat}</span><h3><a href=\"/post/{slug}\">{title}</a></h3><p>{excerpt}</p></article>",
-            cat = cat, slug = slug, title = title, excerpt = excerpt
-        ));
+    for (idx, (title, excerpt, cat, date, href)) in items.iter().enumerate() {
+        if idx > 0 && idx <= 4 {
+            let img = if idx % 2 == 1 { "/static/previews/campus.jpg" } else { "/static/previews/journal.jpg" };
+            grid_html.push_str(&format!(
+                r##"<article class="mini-card">
+                    <img src="{img}" alt="{title}" class="mini-img">
+                    <div class="mini-body">
+                        <span class="cat">{cat}</span> <small class="date">{date}</small>
+                        <h3><a href="{href}">{title}</a></h3>
+                        <p>{excerpt}</p>
+                    </div>
+                </article>"##,
+                img = img, cat = escape_html(cat), date = escape_html(date),
+                href = escape_html(href), title = escape_html(title), excerpt = escape_html(excerpt)
+            ));
+        }
         side_html.push_str(&format!(
-            "<li><span>#{n}</span> <a href=\"/post/{slug}\">{title}</a></li>",
-            n = idx + 1, slug = slug, title = title
+            "<li><span class=\"num\">0{n}</span><div><a href=\"{href}\">{title}</a><small>{cat} &bull; {date}</small></div></li>",
+            n = idx + 1, href = escape_html(href), title = escape_html(title), cat = escape_html(cat), date = escape_html(date)
         ));
     }
 
@@ -197,51 +286,65 @@ fn render_news(posts: &[PostSummary], categories: &[CategoryItem]) -> String {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>WARTATEK.ID — Portal Berita Nasional &amp; Teknologi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root {{ --red:#b91c1c; --dark:#111827; --muted:#4b5563; --bg:#f3f4f6; }}
-  *{{box-sizing:border-box}} body{{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--dark);line-height:1.6}}
-  .wp-preview-bar{{background:#111827;color:#e5e7eb;font-size:.8rem;padding:.5rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem}}
+  :root {{ --red:#dc2626; --dark:#0f172a; --muted:#475569; --bg:#f1f5f9; }}
+  *{{box-sizing:border-box}} body{{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--dark);line-height:1.6}}
+  .wp-preview-bar{{background:#090d16;color:#e5e7eb;font-size:.8rem;padding:.55rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem}}
   .wp-preview-bar a{{color:#facc15;text-decoration:none;font-weight:700}}
-  .masthead{{background:#fff;border-bottom:1px solid #e5e7eb;padding:1.25rem 1.5rem}}
-  .masthead-inner{{max-width:1160px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem}}
-  .logo{{font-family:Georgia,serif;font-size:2rem;font-weight:900;color:var(--red);letter-spacing:-.03em}}
+  .masthead{{background:#fff;border-bottom:1px solid #e2e8f0;padding:1.25rem 1.5rem}}
+  .masthead-inner{{max-width:1200px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem}}
+  .logo{{font-family:'Merriweather',Georgia,serif;font-size:2.1rem;font-weight:900;color:var(--red);letter-spacing:-.03em}}
   .nav-bar{{background:var(--dark);color:#fff}}
-  .nav-inner{{max-width:1160px;margin:0 auto;padding:.65rem 1.5rem;display:flex;gap:1.25rem;flex-wrap:wrap}}
-  .nav-inner a{{color:#f9fafb;text-decoration:none;font-size:.88rem;font-weight:700}} .nav-inner a:hover{{color:#fca5a5}}
-  .ticker{{background:var(--red);color:#fff;font-size:.85rem;font-weight:700;padding:.45rem 1.5rem}}
-  .ticker-inner{{max-width:1160px;margin:0 auto}}
-  .wrap{{max-width:1160px;margin:1.75rem auto;padding:0 1.5rem;display:grid;grid-template-columns:2.1fr 1fr;gap:1.5rem}}
-  @media(max-width:860px){{.wrap{{grid-template-columns:1fr}}}}
-  .headline{{background:#fff;border-radius:10px;padding:1.75rem;border:1px solid #e5e7eb;margin-bottom:1.25rem}}
-  .headline h1{{margin:.5rem 0;font-family:Georgia,serif;font-size:1.9rem;line-height:1.25}}
+  .nav-inner{{max-width:1200px;margin:0 auto;padding:.7rem 1.5rem;display:flex;gap:1.35rem;flex-wrap:wrap}}
+  .nav-inner a{{color:#f8fafc;text-decoration:none;font-size:.88rem;font-weight:700}} .nav-inner a:hover{{color:#fca5a5}}
+  .ticker{{background:var(--red);color:#fff;font-size:.84rem;font-weight:700;padding:.5rem 1.5rem}}
+  .ticker-inner{{max-width:1200px;margin:0 auto}}
+  .wrap{{max-width:1200px;margin:2rem auto;padding:0 1.5rem;display:grid;grid-template-columns:2.15fr 1fr;gap:1.75rem}}
+  @media(max-width:900px){{.wrap{{grid-template-columns:1fr}}}}
+  .headline{{background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;margin-bottom:1.5rem;box-shadow:0 6px 22px -12px rgba(15,23,42,.12)}}
+  .headline-img{{width:100%;height:340px;object-fit:cover;display:block}}
+  .headline-body{{padding:1.65rem}}
+  .headline h1{{margin:.5rem 0 .65rem;font-family:'Merriweather',Georgia,serif;font-size:1.85rem;line-height:1.3}}
   .headline h1 a{{color:var(--dark);text-decoration:none}}
-  .cat{{display:inline-block;background:#fee2e2;color:var(--red);font-size:.75rem;font-weight:800;padding:.2rem .6rem;border-radius:4px;text-transform:uppercase}}
-  .mini-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}}
-  .mini-card{{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:1.2rem}}
-  .mini-card h3{{margin:.45rem 0;font-size:1.05rem}} .mini-card h3 a{{color:var(--dark);text-decoration:none}}
-  .mini-card p{{margin:0;color:var(--muted);font-size:.88rem}}
-  .side{{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:1.35rem;height:fit-content}}
-  .side h3{{margin:0 0 .85rem;border-bottom:2px solid var(--red);padding-bottom:.4rem}}
-  .side ul{{list-style:none;padding:0;margin:0}} .side li{{padding:.65rem 0;border-bottom:1px solid #f3f4f6;font-size:.92rem}}
-  .side li span{{color:var(--red);font-weight:900;margin-right:.35rem}} .side a{{color:var(--dark);text-decoration:none;font-weight:600}}
-  footer{{background:var(--dark);color:#9ca3af;padding:2.5rem 1.5rem;margin-top:3rem}}
-  .foot-inner{{max-width:1160px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;font-size:.88rem}}
+  .cat{{display:inline-block;background:#fee2e2;color:var(--red);font-size:.72rem;font-weight:800;padding:.2rem .6rem;border-radius:6px;text-transform:uppercase}}
+  .date{{color:var(--muted);font-size:.78rem;margin-left:.4rem;font-weight:600}}
+  .mini-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.2rem}}
+  .mini-card{{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden}}
+  .mini-img{{width:100%;height:155px;object-fit:cover;display:block}}
+  .mini-body{{padding:1.15rem}}
+  .mini-card h3{{margin:.45rem 0;font-size:1.05rem;line-height:1.35}} .mini-card h3 a{{color:var(--dark);text-decoration:none}}
+  .mini-card p{{margin:0;color:var(--muted);font-size:.87rem}}
+  .side{{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:1.4rem;height:fit-content}}
+  .side h3{{margin:0 0 .9rem;border-bottom:3px solid var(--red);padding-bottom:.45rem;font-size:1.1rem}}
+  .side ul{{list-style:none;padding:0;margin:0}} .side li{{padding:.8rem 0;border-bottom:1px solid #f1f5f9;display:flex;gap:.75rem;align-items:flex-start}}
+  .side li:last-child{{border-bottom:none}}
+  .num{{color:var(--red);font-weight:900;font-size:1.1rem;line-height:1.2}}
+  .side a{{color:var(--dark);text-decoration:none;font-weight:700;font-size:.93rem;display:block;line-height:1.35}}
+  .side small{{color:var(--muted);font-size:.76rem}}
+  footer{{background:var(--dark);color:#94a3b8;padding:3rem 1.5rem;margin-top:3.5rem}}
+  .foot-inner{{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:2fr 1fr 1fr;gap:2rem;font-size:.88rem}}
+  @media(max-width:768px){{.foot-inner{{grid-template-columns:1fr}}}}
 </style>
 </head>
 <body>
 <div class="wp-preview-bar">
-  <span>Preview Tema: <strong>Ovideas News (Free Edition)</strong> &mdash; Fitur Pro: Slot Iklan AdSense, Dark Reader &amp; Video News</span>
+  <span>Preview Tema: <strong>Ovideas News (Free Edition)</strong> &mdash; Fitur Pro: Slot Iklan, Dark Reader &amp; Video News</span>
   <div><a href="/templates/download/news">Download ZIP (Gratis)</a> &middot; <a href="/templates">&larr; Kembali</a></div>
 </div>
-<div class="masthead"><div class="masthead-inner"><div class="logo">WARTATEK.ID</div><div style="color:var(--muted);font-size:.88rem">Independen &bull; Tajam &bull; Terpercaya</div></div></div>
-<div class="nav-bar"><nav class="nav-inner"><a href="#">Beranda</a>{cat_nav}<a href="#terpopuler">Terpopuler</a></nav></div>
+<div class="masthead"><div class="masthead-inner"><div class="logo">WARTATEK.ID</div><div style="color:var(--muted);font-size:.88rem;font-weight:600">Edisi Senin, 14 Desember 2026 &bull; Independen &amp; Terpercaya</div></div></div>
+<div class="nav-bar"><nav class="nav-inner"><a href="#">Beranda</a><a href="#">Nasional</a><a href="#">Teknologi</a><a href="#">Ekonomi</a>{cat_nav}<a href="#terpopuler">Terpopuler</a></nav></div>
 <div class="ticker"><div class="ticker-inner">TERKINI: {lead_title}</div></div>
 <main class="wrap">
   <div>
     <article class="headline">
-      <span class="cat">Berita Utama</span>
-      <h1><a href="/post/{lead_slug}">{lead_title}</a></h1>
-      <p style="color:var(--muted);margin:0">{lead_excerpt}</p>
+      <img src="/static/previews/news.jpg" alt="{lead_title}" class="headline-img">
+      <div class="headline-body">
+        <span class="cat">{lead_cat}</span> <small class="date">{lead_date}</small>
+        <h1><a href="{lead_href}">{lead_title}</a></h1>
+        <p style="color:var(--muted);margin:0">{lead_excerpt}</p>
+      </div>
     </article>
     <div class="mini-grid">{grid_html}</div>
   </div>
@@ -250,41 +353,64 @@ fn render_news(posts: &[PostSummary], categories: &[CategoryItem]) -> String {
     <ul>{side_html}</ul>
   </aside>
 </main>
-<footer><div class="foot-inner"><strong>WARTATEK.ID &mdash; Portal Berita</strong><span>Redaksi &bull; Pedoman Media Siber &bull; Kontak</span></div></footer>
+<footer><div class="foot-inner"><div><strong style="color:#fff">WARTATEK.ID</strong><p style="margin:.4rem 0 0">Portal berita nasional, teknologi, dan ekonomi digital terpercaya.</p></div><div><strong style="color:#fff">Rubrik</strong><br>Nasional &bull; Teknologi &bull; Ekonomi</div><div><strong style="color:#fff">Redaksi</strong><br>Tentang Kami &bull; Pedoman Media Siber</div></div></footer>
 </body>
 </html>"##,
         cat_nav = cat_nav,
-        lead_title = lead_title,
-        lead_slug = lead_slug,
-        lead_excerpt = lead_excerpt,
+        lead_title = escape_html(lead_title),
+        lead_href = escape_html(lead_href),
+        lead_cat = escape_html(lead_cat),
+        lead_date = escape_html(lead_date),
+        lead_excerpt = escape_html(lead_excerpt),
         grid_html = grid_html,
         side_html = side_html
     )
 }
 
 fn render_ojs_pro(posts: &[PostSummary], categories: &[CategoryItem]) -> String {
+    let sample = [
+        (
+            "Optimasi Latensi Server-Side Rendering pada Portal Akademik Bertrafik Tinggi",
+            "Penelitian ini mengevaluasi performa memori dan kecepatan respons halaman jurnal ilmiah menggunakan arsitektur modern.",
+            "Sistem Informasi",
+            "14 Des 2026",
+        ),
+        (
+            "Model Klasifikasi Sitasi Otomatis Berbasis Pemrosesan Bahasa Alami",
+            "Pendekatan transformer ringan untuk mengekstrak metadata referensi karya ilmiah berbahasa Indonesia secara akurat.",
+            "Kecerdasan Buatan",
+            "10 Des 2026",
+        ),
+        (
+            "Integrasi Standar Metadata Crossref DOI dan Indeksasi Repositori Kampus",
+            "Analisis kompatibilitas protokol OAI-PMH untuk mempercepat visibilitas publikasi peneliti di tingkat global.",
+            "Perpustakaan Digital",
+            "06 Des 2026",
+        ),
+    ];
+    let items = merge_showcase_posts(posts, &sample);
+
     let mut articles = String::new();
-    for (idx, p) in posts.iter().enumerate() {
+    for (idx, (title, excerpt, cat, date, href)) in items.iter().enumerate() {
         let num = idx + 1;
-        let title = escape_html(&p.title);
-        let author = escape_html(&p.author_name);
-        let excerpt = escape_html(&p.excerpt);
-        let slug = escape_html(&p.slug);
+        let t_esc = escape_html(title);
         articles.push_str(&format!(
             r##"<div class="issue" data-title="{title_lc}">
-                <h3><a href="/post/{slug}">{title}</a></h3>
-                <div class="authors">{author} &mdash; Vol. 4 No. 2 (2026)</div>
+                <div class="issue-top"><span class="badge-ojs">{cat}</span> <span>{date}</span></div>
+                <h3><a href="{href}">{title}</a></h3>
+                <div class="authors">Tim Peneliti Nusantara &mdash; Vol. 4 No. 2 (2026)</div>
                 <div class="doi">DOI: 10.5555/jtsi.2026.04.02.{num:03}</div>
                 <p>{excerpt}</p>
-                <a class="btn" href="/post/{slug}">PDF / Full Text</a>
-                <button type="button" class="btn btn-sec" onclick="alert('@article{{ovideas{num},\n  title={{{title}}},\n  author={{{author}}},\n  year={{2026}}\n}}')">Cite (BibTeX)</button>
+                <a class="btn" href="{href}">PDF / Full Text</a>
+                <button type="button" class="btn btn-sec" onclick="alert('@article{{ovideas{num},\n  title={{{title}}},\n  journal={{JTSI}},\n  year={{2026}}\n}}')">Cite (BibTeX)</button>
             </div>"##,
-            title_lc = title.to_lowercase(),
-            slug = slug,
-            title = title,
-            author = author,
+            title_lc = t_esc.to_lowercase(),
+            cat = escape_html(cat),
+            date = escape_html(date),
+            href = escape_html(href),
+            title = t_esc,
             num = num,
-            excerpt = excerpt
+            excerpt = escape_html(excerpt)
         ));
     }
 
@@ -297,29 +423,36 @@ fn render_ojs_pro(posts: &[PostSummary], categories: &[CategoryItem]) -> String 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Jurnal Teknologi &amp; Sistem Informasi (JTSI) — OJS Pro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {{ --teal:#0f5257; --accent:#0e7da7; --dark:#0f172a; --muted:#475569; --bg:#f8fafc; }}
-  *{{box-sizing:border-box}} body{{margin:0;font-family:Georgia,serif;background:var(--bg);color:var(--dark);line-height:1.7}}
-  .wp-preview-bar{{font-family:system-ui,sans-serif;background:#111827;color:#e5e7eb;font-size:.8rem;padding:.5rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem}}
+  *{{box-sizing:border-box}} body{{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--dark);line-height:1.65}}
+  .wp-preview-bar{{background:#090d16;color:#e5e7eb;font-size:.8rem;padding:.55rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem}}
   .wp-preview-bar a{{color:#facc15;text-decoration:none;font-weight:700}}
-  header{{background:var(--teal);color:#fff;padding:2rem 1.5rem}}
-  .head-inner{{max-width:1120px;margin:0 auto}}
-  .ojs-nav{{background:#0a3a3e;font-family:system-ui,sans-serif}}
-  .ojs-nav .inner{{max-width:1120px;margin:0 auto;padding:.65rem 1.5rem;display:flex;gap:1.25rem;flex-wrap:wrap}}
-  .ojs-nav a{{color:#e2e8f0;text-decoration:none;font-size:.88rem;font-weight:600}}
-  .wrap{{max-width:1120px;margin:2rem auto;padding:0 1.5rem;display:grid;grid-template-columns:2.2fr 1fr;gap:1.75rem}}
+  .hero-ojs{{position:relative;color:#fff;overflow:hidden}}
+  .hero-ojs img{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}}
+  .hero-ojs .overlay{{position:absolute;inset:0;background:linear-gradient(120deg,rgba(15,82,87,.95),rgba(10,58,62,.85));z-index:1}}
+  .head-inner{{position:relative;z-index:2;max-width:1160px;margin:0 auto;padding:2.75rem 1.5rem}}
+  .head-inner h1{{font-family:'Merriweather',Georgia,serif;margin:0;font-size:1.95rem}}
+  .ojs-nav{{background:#0a3a3e}}
+  .ojs-nav .inner{{max-width:1160px;margin:0 auto;padding:.7rem 1.5rem;display:flex;gap:1.35rem;flex-wrap:wrap}}
+  .ojs-nav a{{color:#e2e8f0;text-decoration:none;font-size:.88rem;font-weight:700}}
+  .wrap{{max-width:1160px;margin:2rem auto;padding:0 1.5rem;display:grid;grid-template-columns:2.2fr 1fr;gap:1.75rem}}
   @media(max-width:860px){{.wrap{{grid-template-columns:1fr}}}}
-  .pro-search{{font-family:system-ui,sans-serif;width:100%;padding:.7rem 1rem;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:1.25rem;font-size:.95rem}}
-  .issue{{background:#fff;border:1px solid #cbd5e1;border-left:5px solid var(--teal);border-radius:8px;padding:1.4rem;margin-bottom:1.15rem}}
-  .issue h3{{margin:0 0 .3rem}} .issue h3 a{{color:var(--teal);text-decoration:none}}
-  .authors{{font-size:.9rem;color:var(--muted)}} .doi{{font-family:monospace;font-size:.83rem;color:var(--accent)}}
-  .btn{{font-family:system-ui,sans-serif;display:inline-block;background:var(--teal);color:#fff;padding:.45rem .9rem;border-radius:6px;text-decoration:none;font-size:.84rem;font-weight:600;margin-top:.5rem;margin-right:.4rem;border:none;cursor:pointer}}
+  .pro-search{{width:100%;padding:.75rem 1rem;border:1px solid #cbd5e1;border-radius:10px;margin-bottom:1.25rem;font-size:.95rem;background:#fff}}
+  .issue{{background:#fff;border:1px solid #e2e8f0;border-left:5px solid var(--teal);border-radius:12px;padding:1.5rem;margin-bottom:1.15rem;box-shadow:0 2px 10px -4px rgba(15,23,42,.06)}}
+  .issue-top{{display:flex;justify-content:space-between;font-size:.78rem;color:var(--muted);margin-bottom:.4rem}}
+  .badge-ojs{{background:#ccfbf1;color:var(--teal);padding:.15rem .55rem;border-radius:999px;font-weight:700}}
+  .issue h3{{margin:0 0 .35rem;font-family:'Merriweather',Georgia,serif;font-size:1.15rem}} .issue h3 a{{color:var(--teal);text-decoration:none}}
+  .authors{{font-size:.88rem;color:var(--muted)}} .doi{{font-family:monospace;font-size:.82rem;color:var(--accent);margin:.25rem 0}}
+  .btn{{display:inline-block;background:var(--teal);color:#fff;padding:.5rem .95rem;border-radius:8px;text-decoration:none;font-size:.84rem;font-weight:700;margin-top:.5rem;margin-right:.4rem;border:none;cursor:pointer}}
   .btn-sec{{background:#475569}}
-  .ojs-side{{font-family:system-ui,sans-serif;display:flex;flex-direction:column;gap:1rem}}
-  .side-box{{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:1.2rem}}
+  .ojs-side{{display:flex;flex-direction:column;gap:1.15rem}}
+  .side-box{{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1.3rem}}
   .side-box h4{{margin:0 0 .6rem;color:var(--teal)}}
-  footer{{font-family:system-ui,sans-serif;background:var(--teal);color:#cbd5e1;padding:2rem 1.5rem;margin-top:3rem;font-size:.88rem}}
-  .foot-inner{{max-width:1120px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem}}
+  footer{{background:var(--teal);color:#cbd5e1;padding:2.5rem 1.5rem;margin-top:3rem;font-size:.88rem}}
+  .foot-inner{{max-width:1160px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem}}
 </style>
 </head>
 <body>
@@ -327,10 +460,12 @@ fn render_ojs_pro(posts: &[PostSummary], categories: &[CategoryItem]) -> String 
   <span>Preview Tema: <strong>Ovideas OJS Journal (Pro &mdash; Fitur Lengkap Aktif)</strong></span>
   <div><a href="/templates/license/ojs">Beli Lisensi Pro</a> &middot; <a href="/templates">&larr; Kembali</a></div>
 </div>
-<header>
+<header class="hero-ojs">
+  <img src="/static/previews/journal.jpg" alt="Jurnal Ilmiah">
+  <div class="overlay"></div>
   <div class="head-inner">
-    <h1 style="margin:0;font-size:1.75rem">Jurnal Teknologi &amp; Sistem Informasi (JTSI)</h1>
-    <p style="margin:.3rem 0 0;opacity:.9;font-family:system-ui,sans-serif;font-size:.9rem">e-ISSN: 2987-1024 &bull; p-ISSN: 2987-1016 &bull; {cat_count} Bidang Fokus &bull; Terbitan Vol. 4 No. 2 (2026)</p>
+    <h1>Jurnal Teknologi &amp; Sistem Informasi (JTSI)</h1>
+    <p style="margin:.4rem 0 0;opacity:.92;font-size:.92rem">e-ISSN: 2987-1024 &bull; p-ISSN: 2987-1016 &bull; {cat_count} Bidang Fokus &bull; Terbitan Vol. 4 No. 2 (2026)</p>
   </div>
 </header>
 <div class="ojs-nav"><nav class="inner"><a href="#">Current Issue</a><a href="#">Archives</a><a href="#">Editorial Team</a><a href="#">Author Guidelines</a><a href="#">Indexing</a></nav></div>
@@ -341,8 +476,9 @@ fn render_ojs_pro(posts: &[PostSummary], categories: &[CategoryItem]) -> String 
   </div>
   <aside class="ojs-side">
     <div class="side-box">
+      <img src="/static/previews/journal.jpg" alt="Cover Jurnal" style="width:100%;height:150px;object-fit:cover;border-radius:8px;margin-bottom:.85rem">
       <h4>Submit Manuscript</h4>
-      <p style="font-size:.88rem;color:var(--muted);margin:0 0 .85rem">Kirimkan naskah riset orisinal Anda untuk edisi berikutnya.</p>
+      <p style="font-size:.88rem;color:var(--muted);margin:0 0 .85rem">Kirimkan naskah riset orisinal Anda untuk edisi Vol. 5 No. 1.</p>
       <a href="/templates/license/ojs" class="btn" style="display:block;text-align:center">Make a Submission</a>
     </div>
     <div class="side-box">
@@ -367,19 +503,26 @@ function filterIssues(q) {{
     )
 }
 
-fn render_ecommerce_pro(posts: &[PostSummary], categories: &[CategoryItem]) -> String {
+fn render_ecommerce_pro(_posts: &[PostSummary], categories: &[CategoryItem]) -> String {
+    let products = [
+        ("Headphone Wireless Studio ANC", "Audio", 1_450_000u64, "/static/previews/store.jpg"),
+        ("Smartwatch Titanium Series 4", "Wearable", 2_190_000u64, "/static/previews/store.jpg"),
+        ("Wireless Charging Pad Pro", "Aksesoris", 490_000u64, "/static/previews/store.jpg"),
+        ("Earbuds Acoustic Matte Edition", "Audio", 890_000u64, "/static/previews/store.jpg"),
+    ];
+
     let mut items_html = String::new();
-    for (idx, p) in posts.iter().enumerate() {
-        let price = 150_000 + (idx as u64) * 50_000;
-        let title = escape_html(&p.title);
+    for (title, cat, price, img) in products {
         items_html.push_str(&format!(
             r##"<div class="prod">
-                <div class="thumb">PRODUK #{n}</div>
+                <img src="{img}" alt="{title}" class="thumb">
+                <span class="cat-badge">{cat}</span>
                 <strong>{title}</strong>
                 <div class="price">Rp {price}</div>
                 <button type="button" class="btn" style="width:100%;border:none;cursor:pointer" onclick="addCart('{title}', {price})">+ Tambah ke Keranjang</button>
             </div>"##,
-            n = idx + 1,
+            img = img,
+            cat = cat,
             title = title,
             price = price
         ));
@@ -398,26 +541,33 @@ fn render_ecommerce_pro(posts: &[PostSummary], categories: &[CategoryItem]) -> S
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NusaMart — Toko Online Modern (E-Commerce Pro)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root {{ --brand:#0f766e; --accent:#14b8a6; --dark:#0f172a; --muted:#475569; }}
-  *{{box-sizing:border-box}} body{{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:var(--dark)}}
-  .wp-preview-bar{{background:#111827;color:#e5e7eb;font-size:.8rem;padding:.5rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem}}
+  :root {{ --brand:#0f766e; --dark:#0f172a; --muted:#475569; }}
+  *{{box-sizing:border-box}} body{{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#f8fafc;color:var(--dark)}}
+  .wp-preview-bar{{background:#090d16;color:#e5e7eb;font-size:.8rem;padding:.55rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem}}
   .wp-preview-bar a{{color:#facc15;text-decoration:none;font-weight:700}}
-  .promo-top{{background:var(--brand);color:#fff;text-align:center;font-size:.82rem;padding:.4rem;font-weight:600}}
-  header{{background:#fff;border-bottom:1px solid #e2e8f0;padding:1rem 1.5rem}}
-  .head-inner{{max-width:1160px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}}
-  .store-nav{{display:flex;gap:1.15rem;font-size:.9rem;font-weight:600;color:var(--muted)}}
-  .hero-store{{max-width:1160px;margin:1.5rem auto 0;padding:0 1.5rem}}
-  .hero-box{{background:linear-gradient(120deg,#0f766e,#0d9488);color:#fff;border-radius:16px;padding:2.5rem 2rem}}
-  .wrap{{max-width:1160px;margin:2rem auto;padding:0 1.5rem}}
+  .promo-top{{background:var(--brand);color:#fff;text-align:center;font-size:.82rem;padding:.45rem;font-weight:700}}
+  header{{background:#fff;border-bottom:1px solid #e2e8f0;padding:1rem 1.5rem;position:sticky;top:0;z-index:20}}
+  .head-inner{{max-width:1180px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}}
+  .store-nav{{display:flex;gap:1.3rem;font-size:.9rem;font-weight:600;color:var(--muted)}}
+  .hero-store{{max-width:1180px;margin:1.75rem auto 0;padding:0 1.5rem}}
+  .hero-box{{position:relative;border-radius:18px;overflow:hidden;min-height:300px;display:flex;align-items:center;color:#fff}}
+  .hero-box img{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}}
+  .hero-box .overlay{{position:absolute;inset:0;background:linear-gradient(95deg,rgba(15,23,42,.88),rgba(15,118,110,.6));z-index:1}}
+  .hero-content{{position:relative;z-index:2;padding:2.5rem}}
+  .wrap{{max-width:1180px;margin:2.25rem auto;padding:0 1.5rem}}
   .cat-pill{{display:inline-block;background:#ccfbf1;color:var(--brand);padding:.25rem .75rem;border-radius:999px;font-size:.8rem;font-weight:700;margin-right:.35rem}}
-  .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1.25rem;margin-top:1rem}}
-  .prod{{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1.25rem}}
-  .thumb{{height:140px;border-radius:8px;background:linear-gradient(135deg,#ccfbf1,#99f6e4);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brand);margin-bottom:1rem}}
-  .price{{font-size:1.1rem;font-weight:800;color:var(--brand);margin:.4rem 0}}
-  .btn{{display:block;text-align:center;background:var(--brand);color:#fff;padding:.65rem;border-radius:8px;text-decoration:none;font-weight:700}}
-  footer{{background:#0f172a;color:#cbd5e1;padding:2.5rem 1.5rem;margin-top:3.5rem;font-size:.88rem}}
-  .foot-inner{{max-width:1160px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem}}
+  .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.3rem;margin-top:1.15rem}}
+  .prod{{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:1.15rem;box-shadow:0 4px 16px -8px rgba(15,23,42,.08)}}
+  .thumb{{width:100%;height:175px;object-fit:cover;border-radius:10px;display:block;margin-bottom:.85rem}}
+  .cat-badge{{display:inline-block;font-size:.72rem;font-weight:700;color:var(--brand);background:#ccfbf1;padding:.15rem .55rem;border-radius:999px;margin-bottom:.35rem}}
+  .prod strong{{display:block;font-size:1rem;line-height:1.35}}
+  .price{{font-size:1.12rem;font-weight:800;color:var(--brand);margin:.45rem 0 .8rem}}
+  .btn{{display:block;text-align:center;background:var(--brand);color:#fff;padding:.68rem;border-radius:10px;text-decoration:none;font-weight:700}}
+  footer{{background:#0f172a;color:#cbd5e1;padding:2.75rem 1.5rem;margin-top:3.5rem;font-size:.88rem}}
+  .foot-inner{{max-width:1180px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem}}
 </style>
 </head>
 <body>
@@ -433,7 +583,7 @@ fn render_ecommerce_pro(posts: &[PostSummary], categories: &[CategoryItem]) -> S
     <span id="cart-badge" style="font-weight:800;color:var(--brand)">Keranjang (0 item &bull; Rp 0)</span>
   </div>
 </header>
-<div class="hero-store"><div class="hero-box"><h1 style="margin:0 0 .5rem">Belanja Produk Digital &amp; Fisik Lebih Cepat</h1><p style="margin:0;opacity:.92">Etalase toko online responsif dengan keranjang belanja interaktif dan checkout instan.</p></div></div>
+<div class="hero-store"><div class="hero-box"><img src="/static/previews/store.jpg" alt="NusaMart Collection"><div class="overlay"></div><div class="hero-content"><h1 style="margin:0 0 .5rem;font-size:2.1rem">Koleksi Perangkat Modern &amp; Minimalis</h1><p style="margin:0;max-width:520px;opacity:.92">Etalase toko online berkecepatan tinggi dengan keranjang belanja interaktif dan checkout instan.</p></div></div></div>
 <main class="wrap">
   <h2>Katalog Produk Unggulan</h2>
   <div>{cat_badges}</div>
