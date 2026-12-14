@@ -163,6 +163,66 @@ pub async fn init_pool(database_url: &str) -> Result<SqlitePool, sqlx::Error> {
             0,
             'Rp 250.000 (Pro)',
             '/templates/preview/ojs'
+        ),
+        (
+            'Auto WebP & Media Optimizer',
+            'webp-optimizer',
+            'Media',
+            'Kompresi otomatis gambar unggahan menjadi format WebP ringan untuk skor Core Web Vitals maksimal.',
+            '1.0.0',
+            1,
+            'Gratis (Built-in)',
+            '/download'
+        ),
+        (
+            'Security Shield & Rate Limiter',
+            'security-shield',
+            'Security',
+            'Proteksi brute-force login admin, header keamanan HTTP, dan pembatasan request otomatis.',
+            '1.0.0',
+            1,
+            'Gratis (Built-in)',
+            '/download'
+        ),
+        (
+            'RSS & JSON Feed Syndicator',
+            'feed-syndicator',
+            'Content',
+            'Sindikasi artikel otomatis ke pembaca RSS, aplikasi mobile, dan agregator berita nasional.',
+            '1.0.0',
+            1,
+            'Gratis (Built-in)',
+            '/feed.xml'
+        ),
+        (
+            'Midtrans & QRIS Payment Gateway',
+            'qris-payment',
+            'E-Commerce',
+            'Integrasi pembayaran otomatis QRIS, Virtual Account Bank, dan e-wallet untuk toko online.',
+            '1.0.0',
+            0,
+            'Rp 350.000 (Pro)',
+            '/templates/preview/ecommerce'
+        ),
+        (
+            'WhatsApp Order & Notifikasi',
+            'whatsapp-order',
+            'E-Commerce',
+            'Kirim ringkasan pesanan toko dan notifikasi status transaksi langsung ke WhatsApp pelanggan.',
+            '1.0.0',
+            0,
+            'Rp 150.000 (Pro)',
+            '/templates/preview/ecommerce'
+        ),
+        (
+            'Analytics & Visitor Counter',
+            'visitor-analytics',
+            'Analytics',
+            'Statistik pembaca real-time, artikel terpopuler, dan grafik kunjungan tanpa script pelacak berat.',
+            '1.0.0',
+            0,
+            'Rp 200.000 (Pro)',
+            '/download'
         );
         "#,
     )
