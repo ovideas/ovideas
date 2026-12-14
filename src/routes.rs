@@ -225,7 +225,7 @@ pub async fn index(
 
     Ok(IndexTemplate {
         site_name: "Ovideas",
-        meta_description: "Ovideas — Platform CMS Rust + SQLite modern pengganti WordPress. Unduh gratis untuk server Anda, lengkap dengan template University, News, OJS, dan E-Commerce.".to_string(),
+        meta_description: "Ovideas — Platform CMS modern untuk portal berita, universitas, jurnal ilmiah, dan toko online. Unduh gratis untuk server Anda.".to_string(),
         pages,
         categories,
         themes,

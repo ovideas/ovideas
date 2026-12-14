@@ -79,7 +79,7 @@ pub async fn export_site(
     // 1. Render home portal
     let index_html = IndexTemplate {
         site_name: "Ovideas",
-        meta_description: "Ovideas — Platform CMS Rust + SQLite modern pengganti WordPress.".to_string(),
+        meta_description: "Ovideas — Platform CMS modern untuk portal berita, universitas, jurnal ilmiah, dan toko online.".to_string(),
         pages: pages.clone(),
         categories: categories.clone(),
         themes: all_themes.clone(),
