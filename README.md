@@ -2,7 +2,7 @@
 
 Starter portal web CMS berbasis **Rust**, **Axum**, **SQLite (`sqlx`)**, dan **Askama** (Server-Side Rendering) yang dirancang ringan, cepat, dan mudah di-deploy sebagai satu binary.
 
-> **Catatan:** Repository ini terhubung ke `https://github.com/Ovide-Academy/ovideas.git`.
+> **Catatan:** Repository ini terhubung ke `https://github.com/ovideas/ovideas.git`.
 
 ## Struktur Proyek
 
@@ -44,9 +44,9 @@ Starter portal web CMS berbasis **Rust**, **Axum**, **SQLite (`sqlx`)**, dan **A
    - Detail artikel demo: `http://127.0.0.1:3000/post/selamat-datang-di-ovideas`
    - Health check: `http://127.0.0.1:3000/health`
 
-## Push ke GitHub (`Ovide-Academy`)
+## Push ke GitHub (`ovideas`)
 
-1. Buat repository baru bernama `ovideas` di `https://github.com/organizations/Ovide-Academy/repositories/new` (kosong, tanpa README/gitignore karena sudah dibuat lokal).
+1. Buat repository baru bernama `ovideas` di `https://github.com/organizations/ovideas/repositories/new` (kosong, tanpa README/gitignore karena sudah dibuat lokal).
 2. Commit dan push:
    ```bash
    git add .
