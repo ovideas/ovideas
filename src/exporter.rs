@@ -6,29 +6,53 @@ use sqlx::SqlitePool;
 use crate::{
     models::{PostDetail, PostSummary, TagItem},
     routes::{
-        build_rss_xml, build_sitemap_xml, load_categories, load_nav_pages, load_sitemap_entries,
-        CategoryTemplate, IndexTemplate, PostTemplate,
+        build_rss_xml, build_sitemap_xml, load_categories, load_nav_pages, load_plugins,
+        load_sitemap_entries, load_themes, CategoryTemplate, DownloadTemplate, IndexTemplate,
+        LicenseTemplate, PluginsTemplate, PostTemplate, ThemesTemplate,
     },
+    themes,
 };
 
-/// Exports all published posts, pages, categories, sitemap, RSS, search index, and static assets
-/// into `output_dir` (ready to deploy to `ovideas.github.io`).
+/// Exports the full Ovideas portal, templates, previews, ZIP downloads, plugins, posts, pages,
+/// categories, sitemap, RSS, search index, and static assets into `output_dir` for `ovideas.github.io`.
 pub async fn export_site(
     pool: &SqlitePool,
     site_url: &str,
     output_dir: &str,
 ) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
     let out = Path::new(output_dir);
-    if out.exists() {
-        fs::remove_dir_all(out)?;
-    }
-    fs::create_dir_all(out)?;
-    fs::write(out.join(".nojekyll"), "")?;
 
+    // Preserve `.git` inside `output_dir` if already initialized for GitHub Pages deployment.
+    if out.exists() {
+        for entry in fs::read_dir(out)? {
+            let entry = entry?;
+            if entry.file_name() == ".git" || entry.file_name() == ".gitignore" {
+                continue;
+            }
+            let p = entry.path();
+            if p.is_dir() {
+                if let Err(e) = fs::remove_dir_all(&p) {
+                    if e.kind() != io::ErrorKind::NotFound {
+                        return Err(e.into());
+                    }
+                }
+            } else if let Err(e) = fs::remove_file(&p) {
+                if e.kind() != io::ErrorKind::NotFound {
+                    return Err(e.into());
+                }
+            }
+        }
+    } else {
+        fs::create_dir_all(out)?;
+    }
+
+    fs::write(out.join(".nojekyll"), "")?;
     let mut written_files: usize = 1;
 
     let pages = load_nav_pages(pool).await?;
     let categories = load_categories(pool).await?;
+    let all_themes = load_themes(pool).await?;
+    let all_plugins = load_plugins(pool).await?;
     let sitemap_entries = load_sitemap_entries(pool).await?;
 
     let posts = sqlx::query_as::<_, PostSummary>(
@@ -52,12 +76,14 @@ pub async fn export_site(
     .fetch_all(pool)
     .await?;
 
-    // 1. Render home page
+    // 1. Render home portal
     let index_html = IndexTemplate {
         site_name: "Ovideas",
-        meta_description: "Portal CMS cepat, ringan, dan aman berbasis Rust & SQLite.".to_string(),
+        meta_description: "Ovideas — Platform CMS Rust + SQLite modern pengganti WordPress.".to_string(),
         pages: pages.clone(),
         categories: categories.clone(),
+        themes: all_themes.clone(),
+        plugins: all_plugins.clone(),
         posts: posts.clone(),
         query: String::new(),
         is_static: true,
@@ -66,7 +92,75 @@ pub async fn export_site(
     fs::write(out.join("index.html"), index_html)?;
     written_files += 1;
 
-    // 2. Render each published post & page
+    // 2. Render /templates, /plugins, and /download
+    fs::create_dir_all(out.join("templates"))?;
+    let themes_html = ThemesTemplate {
+        site_name: "Ovideas",
+        meta_description: "Direktori template resmi Ovideas: University, News, OJS, dan E-Commerce.".to_string(),
+        pages: pages.clone(),
+        themes: all_themes.clone(),
+        active_cat: String::new(),
+        is_static: true,
+    }
+    .render()?;
+    fs::write(out.join("templates/index.html"), themes_html)?;
+    written_files += 1;
+
+    fs::create_dir_all(out.join("plugins"))?;
+    let plugins_html = PluginsTemplate {
+        site_name: "Ovideas",
+        meta_description: "Direktori plugin dan modul resmi Ovideas CMS.".to_string(),
+        pages: pages.clone(),
+        plugins: all_plugins,
+        is_static: true,
+    }
+    .render()?;
+    fs::write(out.join("plugins/index.html"), plugins_html)?;
+    written_files += 1;
+
+    fs::create_dir_all(out.join("download"))?;
+    let download_html = DownloadTemplate {
+        site_name: "Ovideas",
+        meta_description: "Unduh Ovideas CMS (Rust + SQLite) untuk server Anda sendiri.".to_string(),
+        pages: pages.clone(),
+        is_static: true,
+    }
+    .render()?;
+    fs::write(out.join("download/index.html"), download_html)?;
+    written_files += 1;
+
+    // 3. Render theme previews, Free ZIP packages, and Pro license pages
+    fs::create_dir_all(out.join("downloads"))?;
+    for theme in &all_themes {
+        if let Some(preview_html) = themes::render_theme_html(&theme.slug) {
+            let preview_dir = out.join("templates/preview").join(&theme.slug);
+            fs::create_dir_all(&preview_dir)?;
+            fs::write(preview_dir.join("index.html"), preview_html)?;
+            written_files += 1;
+        }
+
+        if theme.is_free == 1 {
+            if let Some(zip_bytes) = themes::build_theme_zip(&theme.slug) {
+                fs::write(out.join("downloads").join(format!("{}.zip", theme.slug)), zip_bytes)?;
+                written_files += 1;
+            }
+        } else {
+            let license_dir = out.join("templates/license").join(&theme.slug);
+            fs::create_dir_all(&license_dir)?;
+            let license_html = LicenseTemplate {
+                site_name: "Ovideas",
+                meta_description: format!("Lisensi Resmi {}", theme.name),
+                pages: pages.clone(),
+                theme: theme.clone(),
+                is_static: true,
+            }
+            .render()?;
+            fs::write(license_dir.join("index.html"), license_html)?;
+            written_files += 1;
+        }
+    }
+
+    // 4. Render each published post & page
     let all_details = sqlx::query_as::<_, PostDetail>(
         r#"
         SELECT
@@ -128,7 +222,7 @@ pub async fn export_site(
         written_files += 1;
     }
 
-    // 3. Render category archive pages
+    // 5. Render category archive pages
     for category in &categories {
         let cat_posts = posts
             .iter()
@@ -160,7 +254,7 @@ pub async fn export_site(
         written_files += 1;
     }
 
-    // 4. Write sitemap.xml, feed.xml, and search.json
+    // 6. Write sitemap.xml, feed.xml, and search.json
     fs::write(
         out.join("sitemap.xml"),
         build_sitemap_xml(site_url, &sitemap_entries, &categories),
@@ -169,7 +263,7 @@ pub async fn export_site(
     fs::write(out.join("search.json"), serde_json::to_string(&sitemap_entries)?)?;
     written_files += 3;
 
-    // 5. Copy static assets (skipping macOS AppleDouble `._*` files)
+    // 7. Copy static assets (skipping macOS AppleDouble `._*` files)
     let static_src = Path::new("static");
     let static_dst = out.join("static");
     if static_src.exists() {

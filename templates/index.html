@@ -1,14 +1,149 @@
 {% extends "base.html" %}
 
-{% block title %}{{ site_name }} — Portal CMS Rust & SQLite{% endblock %}
+{% block title %}{{ site_name }} — CMS Rust &amp; SQLite Modern Pengganti WordPress{% endblock %}
 
 {% block content %}
-<section class="hero">
-    <h1>{{ site_name }}</h1>
-    <p>Portal CMS cepat, ringan, dan aman dalam satu binary Rust + SQLite.</p>
+<section class="portal-hero">
+    <span class="pill">Rust + Axum + SQLite &bull; Single-Binary CMS</span>
+    <h1>Bangun Portal Web &amp; Publikasi Lebih Cepat dari WordPress</h1>
+    <p>Ovideas adalah CMS open-source berbasis Rust dalam satu file binary dan SQLite. Hemat RAM, bebas celah plugin PHP, siap self-host di server Anda atau diekspor ke GitHub Pages.</p>
+    <div class="hero-actions">
+        <a href="/download" class="btn">Unduh Ovideas Gratis</a>
+        <a href="/templates" class="btn btn-yellow">Jelajahi Template (Free &amp; Pro)</a>
+        <a href="https://github.com/ovideas/ovideas" target="_blank" rel="noopener" class="btn btn-secondary">Source di GitHub</a>
+    </div>
+    <div class="metrics-row">
+        <div class="metric-box">
+            <strong>~18 MB RAM</strong>
+            <span>Ringan di VPS termurah sekalipun</span>
+        </div>
+        <div class="metric-box">
+            <strong>&lt; 5 ms SSR</strong>
+            <span>Server-Side Rendering SEO-friendly</span>
+        </div>
+        <div class="metric-box">
+            <strong>0 Database Server</strong>
+            <span>1 file SQLite, backup cukup copy file</span>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <h2>Kenapa Pindah ke Ovideas?</h2>
+            <p>Arsitektur modern yang menyatukan kecepatan Rust dan kemudahan publikasi ala WordPress.</p>
+        </div>
+    </div>
+    <div class="grid-2">
+        <div class="card">
+            <div>
+                <span class="badge">Ovideas (Rust + SQLite)</span>
+                <h3 style="margin-top: 0.6rem;">1 Binary + 1 File Database</h3>
+                <ul class="feature-list">
+                    <li>Tidak perlu instal PHP, Nginx FPM, atau MySQL/MariaDB terpisah.</li>
+                    <li>Aman dari celah eksekusi skrip &amp; malware plugin pihak ketiga.</li>
+                    <li>Bisa berjalan dinamis di VPS maupun diekspor statis ke GitHub Pages.</li>
+                </ul>
+            </div>
+        </div>
+        <div class="card">
+            <div>
+                <span class="badge badge-draft">CMS Konvensional (PHP + MySQL)</span>
+                <h3 style="margin-top: 0.6rem;">Tumpukan Berat &amp; Rawan Konfigurasi</h3>
+                <ul class="feature-list">
+                    <li>Membutuhkan ratusan MB RAM bahkan saat trafik masih sepi.</li>
+                    <li>Sering rentan celah keamanan dari plugin dan tema pihak ketiga.</li>
+                    <li>Setup migrasi database dan server web lebih kompleks.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <h2>Template Siap Pakai (Free &amp; Pro)</h2>
+            <p>Pilih template University, Portal Berita, OJS Jurnal Ilmiah, hingga E-Commerce.</p>
+        </div>
+        <a href="/templates" class="btn btn-secondary">Lihat Semua Template &rarr;</a>
+    </div>
+    <div class="grid-2">
+        {% for theme in themes %}
+        <div class="card">
+            <div>
+                <div class="card-top">
+                    <span class="badge">{{ theme.category }}</span>
+                    {% if theme.is_free == 1 %}
+                        <span class="badge badge-free">{{ theme.price_label }}</span>
+                    {% else %}
+                        <span class="badge badge-pro">{{ theme.price_label }}</span>
+                    {% endif %}
+                </div>
+                <h3>{{ theme.name }}</h3>
+                <p style="color: var(--muted); margin: 0;">{{ theme.summary }}</p>
+                <ul class="feature-list">
+                    {% for feat in theme.feature_list() %}
+                        <li>{{ feat }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="actions">
+                <a href="/templates/preview/{{ theme.slug }}" class="btn btn-secondary" target="_blank">Live Preview</a>
+                {% if theme.is_free == 1 %}
+                    {% if is_static %}
+                        <a href="/downloads/{{ theme.slug }}.zip" class="btn">Download ZIP</a>
+                    {% else %}
+                        <a href="/templates/download/{{ theme.slug }}" class="btn">Download ZIP</a>
+                    {% endif %}
+                {% else %}
+                    <a href="/templates/license/{{ theme.slug }}" class="btn btn-yellow">Beli Lisensi Pro</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <h2>Plugin &amp; Modul Resmi</h2>
+            <p>Ekstensi terkurasi dan aman untuk memperkaya portal Ovideas Anda.</p>
+        </div>
+        <a href="/plugins" class="btn btn-secondary">Semua Plugin &rarr;</a>
+    </div>
+    <div class="grid-2">
+        {% for plugin in plugins %}
+        <div class="card">
+            <div>
+                <div class="card-top">
+                    <span class="badge">{{ plugin.category }}</span>
+                    {% if plugin.is_free == 1 %}
+                        <span class="badge badge-free">{{ plugin.price_label }}</span>
+                    {% else %}
+                        <span class="badge badge-pro">{{ plugin.price_label }}</span>
+                    {% endif %}
+                </div>
+                <h3>{{ plugin.name }} <small style="color: var(--muted); font-weight: 500;">v{{ plugin.version }}</small></h3>
+                <p style="color: var(--muted); margin: 0;">{{ plugin.summary }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <h2>Artikel &amp; Rilis Terbaru</h2>
+            <p>Dikelola langsung melalui SQLite Ovideas CMS.</p>
+        </div>
+    </div>
 
     <form class="search-bar" method="get" action="/" onsubmit="return ovideasStaticSearch(event)">
-        <input type="search" id="search-input" name="q" value="{{ query }}" placeholder="Cari artikel...">
+        <input type="search" id="search-input" name="q" value="{{ query }}" placeholder="Cari artikel di Ovideas...">
         <button type="submit" class="btn">Cari</button>
         {% if !query.is_empty() %}
             <a href="/" class="btn btn-secondary">Reset</a>
@@ -23,37 +158,37 @@
         {% endfor %}
     </div>
     {% endif %}
-</section>
 
-<section class="post-list" id="post-list">
-    {% if posts.is_empty() %}
-        <p class="empty">Tidak ada artikel yang cocok.</p>
-    {% else %}
-        {% for post in posts %}
-        <article class="post-card">
-            <div class="meta">
-                {% match post.category_name %}
-                    {% when Some with (cat) %}
-                        {% match post.category_slug %}
-                            {% when Some with (cslug) %}
-                                <a href="/category/{{ cslug }}" class="badge">{{ cat }}</a>
-                            {% when None %}
-                                <span class="badge">{{ cat }}</span>
-                        {% endmatch %}
-                    {% when None %}
-                {% endmatch %}
-                <span>Oleh {{ post.author_name }}</span>
-                {% match post.published_at %}
-                    {% when Some with (date) %}
-                        <span>· {{ date }}</span>
-                    {% when None %}
-                {% endmatch %}
-            </div>
-            <h2><a href="/post/{{ post.slug }}">{{ post.title }}</a></h2>
-            <p>{{ post.excerpt }}</p>
-        </article>
-        {% endfor %}
-    {% endif %}
+    <div class="post-list" id="post-list" style="margin-top: 1rem;">
+        {% if posts.is_empty() %}
+            <p class="empty">Tidak ada artikel yang cocok.</p>
+        {% else %}
+            {% for post in posts %}
+            <article class="post-card">
+                <div class="meta">
+                    {% match post.category_name %}
+                        {% when Some with (cat) %}
+                            {% match post.category_slug %}
+                                {% when Some with (cslug) %}
+                                    <a href="/category/{{ cslug }}" class="badge">{{ cat }}</a>
+                                {% when None %}
+                                    <span class="badge">{{ cat }}</span>
+                            {% endmatch %}
+                        {% when None %}
+                    {% endmatch %}
+                    <span>Oleh {{ post.author_name }}</span>
+                    {% match post.published_at %}
+                        {% when Some with (date) %}
+                            <span>&middot; {{ date }}</span>
+                        {% when None %}
+                    {% endmatch %}
+                </div>
+                <h3><a href="/post/{{ post.slug }}">{{ post.title }}</a></h3>
+                <p style="margin: 0; color: var(--muted);">{{ post.excerpt }}</p>
+            </article>
+            {% endfor %}
+        {% endif %}
+    </div>
 </section>
 
 {% if is_static %}
@@ -78,8 +213,8 @@ async function ovideasStaticSearch(event) {
     }
     list.innerHTML = matches.map(item => `
         <article class="post-card">
-            <h2><a href="/post/${item.slug}">${item.title}</a></h2>
-            <p>${item.excerpt}</p>
+            <h3><a href="/post/${item.slug}">${item.title}</a></h3>
+            <p style="margin:0;color:var(--muted)">${item.excerpt}</p>
         </article>
     `).join('');
     return false;

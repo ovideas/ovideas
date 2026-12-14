@@ -16,13 +16,16 @@
             </a>
             <nav>
                 <a href="/">Beranda</a>
+                <a href="/templates">Templates</a>
+                <a href="/plugins">Plugins</a>
+                <a href="/download">Download</a>
                 {% for p in pages %}
                     <a href="/page/{{ p.slug }}">{{ p.title }}</a>
                 {% endfor %}
                 {% if !is_static %}
                     <a href="/admin">Admin</a>
                 {% endif %}
-                <a href="/feed.xml">RSS</a>
+                <a href="/download" class="btn btn-nav">Unduh Ovideas</a>
             </nav>
         </div>
     </header>
@@ -32,8 +35,19 @@
     </main>
 
     <footer class="site-footer">
-        <div class="container">
-            <p>Ditenagai oleh <strong>{{ site_name }}</strong> — Rust + Axum + SQLite. <a href="/sitemap.xml">Sitemap</a></p>
+        <div class="container footer-grid">
+            <div>
+                <strong>{{ site_name }}</strong>
+                <p style="margin: 0.35rem 0 0;">Platform CMS generasi baru berbasis Rust, Axum, dan SQLite. Cepat, aman, dan bebas server database terpisah.</p>
+            </div>
+            <div class="footer-links">
+                <a href="/templates">Direktori Template</a>
+                <a href="/plugins">Direktori Plugin</a>
+                <a href="/download">Unduh &amp; Instal</a>
+                <a href="https://github.com/ovideas/ovideas" target="_blank" rel="noopener">GitHub</a>
+                <a href="/sitemap.xml">Sitemap</a>
+                <a href="/feed.xml">RSS</a>
+            </div>
         </div>
     </footer>
 </body>

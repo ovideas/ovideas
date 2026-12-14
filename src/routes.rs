@@ -2,13 +2,16 @@ use askama::Template;
 use axum::{
     extract::{Path, Query, State},
     http::{header, StatusCode},
-    response::{Html, IntoResponse, Response},
+    response::{Html, IntoResponse, Redirect, Response},
     Json,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
-use crate::models::{CategoryItem, PageLink, PostDetail, PostSummary, SitemapEntry, TagItem};
+use crate::{
+    models::{CategoryItem, PageLink, PluginItem, PostDetail, PostSummary, SitemapEntry, TagItem, ThemeItem},
+    themes,
+};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -25,8 +28,50 @@ pub struct IndexTemplate {
     pub meta_description: String,
     pub pages: Vec<PageLink>,
     pub categories: Vec<CategoryItem>,
+    pub themes: Vec<ThemeItem>,
+    pub plugins: Vec<PluginItem>,
     pub posts: Vec<PostSummary>,
     pub query: String,
+    pub is_static: bool,
+}
+
+#[derive(Template)]
+#[template(path = "themes_catalog.html")]
+pub struct ThemesTemplate {
+    pub site_name: &'static str,
+    pub meta_description: String,
+    pub pages: Vec<PageLink>,
+    pub themes: Vec<ThemeItem>,
+    pub active_cat: String,
+    pub is_static: bool,
+}
+
+#[derive(Template)]
+#[template(path = "plugins_catalog.html")]
+pub struct PluginsTemplate {
+    pub site_name: &'static str,
+    pub meta_description: String,
+    pub pages: Vec<PageLink>,
+    pub plugins: Vec<PluginItem>,
+    pub is_static: bool,
+}
+
+#[derive(Template)]
+#[template(path = "download.html")]
+pub struct DownloadTemplate {
+    pub site_name: &'static str,
+    pub meta_description: String,
+    pub pages: Vec<PageLink>,
+    pub is_static: bool,
+}
+
+#[derive(Template)]
+#[template(path = "license.html")]
+pub struct LicenseTemplate {
+    pub site_name: &'static str,
+    pub meta_description: String,
+    pub pages: Vec<PageLink>,
+    pub theme: ThemeItem,
     pub is_static: bool,
 }
 
@@ -56,6 +101,11 @@ pub struct CategoryTemplate {
 #[derive(Deserialize)]
 pub struct SearchQuery {
     pub q: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct ThemeFilterQuery {
+    pub cat: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -94,7 +144,23 @@ pub async fn load_categories(pool: &SqlitePool) -> Result<Vec<CategoryItem>, sql
     .await
 }
 
-/// Renders the home page with published posts and optional `?q=` search filtering.
+pub async fn load_themes(pool: &SqlitePool) -> Result<Vec<ThemeItem>, sqlx::Error> {
+    sqlx::query_as::<_, ThemeItem>(
+        "SELECT id, name, slug, category, summary, features, is_free, price_label, version FROM themes ORDER BY id ASC",
+    )
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn load_plugins(pool: &SqlitePool) -> Result<Vec<PluginItem>, sqlx::Error> {
+    sqlx::query_as::<_, PluginItem>(
+        "SELECT id, name, slug, category, summary, version, is_free, price_label, doc_url FROM plugins ORDER BY id ASC",
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// Renders the flagship Ovideas portal home page.
 pub async fn index(
     State(state): State<AppState>,
     Query(search): Query<SearchQuery>,
@@ -102,6 +168,8 @@ pub async fn index(
     let query_text = search.q.unwrap_or_default().trim().to_string();
     let pages = load_nav_pages(&state.pool).await?;
     let categories = load_categories(&state.pool).await?;
+    let themes = load_themes(&state.pool).await?;
+    let plugins = load_plugins(&state.pool).await?;
 
     let posts = if query_text.is_empty() {
         sqlx::query_as::<_, PostSummary>(
@@ -120,7 +188,7 @@ pub async fn index(
             LEFT JOIN categories c ON c.id = p.category_id
             WHERE p.status = 'published' AND p.post_type = 'post'
             ORDER BY p.published_at DESC, p.id DESC
-            LIMIT 30
+            LIMIT 12
             "#,
         )
         .fetch_all(&state.pool)
@@ -145,7 +213,7 @@ pub async fn index(
               AND p.post_type = 'post'
               AND (p.title LIKE ? OR p.excerpt LIKE ? OR p.content LIKE ?)
             ORDER BY p.published_at DESC, p.id DESC
-            LIMIT 30
+            LIMIT 20
             "#,
         )
         .bind(&like_pattern)
@@ -157,11 +225,153 @@ pub async fn index(
 
     Ok(IndexTemplate {
         site_name: "Ovideas",
-        meta_description: "Portal CMS cepat, ringan, dan aman berbasis Rust & SQLite.".to_string(),
+        meta_description: "Ovideas — Platform CMS Rust + SQLite modern pengganti WordPress. Unduh gratis untuk server Anda, lengkap dengan template University, News, OJS, dan E-Commerce.".to_string(),
         pages,
         categories,
+        themes,
+        plugins,
         posts,
         query: query_text,
+        is_static: false,
+    })
+}
+
+/// Renders the templates marketplace directory (`/templates`).
+pub async fn templates_catalog(
+    State(state): State<AppState>,
+    Query(filter): Query<ThemeFilterQuery>,
+) -> Result<impl IntoResponse, AppError> {
+    let pages = load_nav_pages(&state.pool).await?;
+    let active_cat = filter.cat.unwrap_or_default().trim().to_string();
+    let all_themes = load_themes(&state.pool).await?;
+
+    let themes = if active_cat.is_empty() {
+        all_themes
+    } else {
+        all_themes
+            .into_iter()
+            .filter(|t| t.category.eq_ignore_ascii_case(&active_cat))
+            .collect()
+    };
+
+    Ok(ThemesTemplate {
+        site_name: "Ovideas",
+        meta_description: "Direktori template resmi Ovideas: University, News, OJS Jurnal Ilmiah, dan E-Commerce (Gratis & Pro).".to_string(),
+        pages,
+        themes,
+        active_cat,
+        is_static: false,
+    })
+}
+
+/// Renders a live standalone preview of any theme (`/templates/preview/:slug`).
+pub async fn template_preview(Path(slug): Path<String>) -> Response {
+    match themes::render_theme_html(&slug) {
+        Some(html) => Html(html).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Html("<h1>404 - Template tidak ditemukan</h1>"),
+        )
+            .into_response(),
+    }
+}
+
+/// Downloads a free theme as a real `.zip` archive or redirects to license page for Pro themes.
+pub async fn template_download(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> Result<Response, AppError> {
+    let theme = sqlx::query_as::<_, ThemeItem>(
+        "SELECT id, name, slug, category, summary, features, is_free, price_label, version FROM themes WHERE slug = ? LIMIT 1",
+    )
+    .bind(&slug)
+    .fetch_optional(&state.pool)
+    .await?;
+
+    let Some(theme) = theme else {
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Html("<h1>404 - Template tidak ditemukan</h1>"),
+        )
+            .into_response());
+    };
+
+    if theme.is_free == 0 {
+        return Ok(Redirect::to(&format!("/templates/license/{}", theme.slug)).into_response());
+    }
+
+    let Some(zip_bytes) = themes::build_theme_zip(&theme.slug) else {
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Html("<h1>404 - Paket template tidak tersedia</h1>"),
+        )
+            .into_response());
+    };
+
+    let disposition = format!("attachment; filename=\"ovideas-{}.zip\"", theme.slug);
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/zip".to_string()),
+            (header::CONTENT_DISPOSITION, disposition),
+        ],
+        zip_bytes,
+    )
+        .into_response())
+}
+
+/// Renders the Pro theme license & purchase detail page (`/templates/license/:slug`).
+pub async fn template_license(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> Result<Response, AppError> {
+    let pages = load_nav_pages(&state.pool).await?;
+    let theme = sqlx::query_as::<_, ThemeItem>(
+        "SELECT id, name, slug, category, summary, features, is_free, price_label, version FROM themes WHERE slug = ? LIMIT 1",
+    )
+    .bind(&slug)
+    .fetch_optional(&state.pool)
+    .await?;
+
+    let Some(theme) = theme else {
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Html("<h1>404 - Template tidak ditemukan</h1>"),
+        )
+            .into_response());
+    };
+
+    Ok(LicenseTemplate {
+        site_name: "Ovideas",
+        meta_description: format!("Lisensi Resmi {}", theme.name),
+        pages,
+        theme,
+        is_static: false,
+    }
+    .into_response())
+}
+
+/// Renders the official plugins directory (`/plugins`).
+pub async fn plugins_catalog(State(state): State<AppState>) -> Result<impl IntoResponse, AppError> {
+    let pages = load_nav_pages(&state.pool).await?;
+    let plugins = load_plugins(&state.pool).await?;
+
+    Ok(PluginsTemplate {
+        site_name: "Ovideas",
+        meta_description: "Direktori plugin dan modul resmi Ovideas CMS.".to_string(),
+        pages,
+        plugins,
+        is_static: false,
+    })
+}
+
+/// Renders the self-hosted Ovideas download & installation page (`/download`).
+pub async fn download_page(State(state): State<AppState>) -> Result<impl IntoResponse, AppError> {
+    let pages = load_nav_pages(&state.pool).await?;
+
+    Ok(DownloadTemplate {
+        site_name: "Ovideas",
+        meta_description: "Unduh Ovideas CMS (Rust + SQLite) dan instal di server Anda sendiri dalam hitungan menit.".to_string(),
+        pages,
         is_static: false,
     })
 }
@@ -321,6 +531,9 @@ pub fn build_sitemap_xml(site_url: &str, entries: &[SitemapEntry], categories: &
     let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     xml.push_str("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
     xml.push_str(&format!("  <url><loc>{}/</loc></url>\n", base));
+    xml.push_str(&format!("  <url><loc>{}/templates</loc></url>\n", base));
+    xml.push_str(&format!("  <url><loc>{}/plugins</loc></url>\n", base));
+    xml.push_str(&format!("  <url><loc>{}/download</loc></url>\n", base));
 
     for cat in categories {
         xml.push_str(&format!("  <url><loc>{}/category/{}</loc></url>\n", base, cat.slug));

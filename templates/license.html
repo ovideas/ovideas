@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Lisensi Pro {{ theme.name }} — {{ site_name }}{% endblock %}
+
+{% block content %}
+<section class="admin-panel">
+    <div class="card-top">
+        <span class="badge">{{ theme.category }}</span>
+        <span class="badge badge-pro">{{ theme.price_label }}</span>
+    </div>
+    <h1 style="margin: 0.5rem 0;">{{ theme.name }}</h1>
+    <p style="color: var(--muted);">{{ theme.summary }}</p>
+
+    <h3>Fitur Termasuk:</h3>
+    <ul class="feature-list">
+        {% for feat in theme.feature_list() %}
+            <li>{{ feat }}</li>
+        {% endfor %}
+        <li>Source template Askama + CSS lengkap siap pasang di Ovideas CMS</li>
+        <li>Pembaruan versi gratis selama 1 tahun &amp; dukungan instalasi</li>
+    </ul>
+
+    <div class="actions" style="margin-top: 1.5rem;">
+        <a href="/templates/preview/{{ theme.slug }}" target="_blank" class="btn btn-secondary">Lihat Live Preview</a>
+        <a href="https://github.com/ovideas/ovideas/issues/new?title=Order%20Lisensi%20Pro:%20{{ theme.name }}&body=Halo%20tim%20Ovideas%2C%20saya%20ingin%20memesan%20lisensi%20Pro%20untuk%20template%20{{ theme.name }}." target="_blank" rel="noopener" class="btn btn-yellow">Pesan Lisensi via GitHub</a>
+        <a href="/templates" class="btn btn-secondary">&larr; Kembali ke Direktori</a>
+    </div>
+</section>
+{% endblock %}

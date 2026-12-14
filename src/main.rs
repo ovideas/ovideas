@@ -3,6 +3,7 @@ mod db;
 mod exporter;
 mod models;
 mod routes;
+mod themes;
 
 use std::net::SocketAddr;
 
@@ -51,6 +52,12 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(routes::index))
+        .route("/templates", get(routes::templates_catalog))
+        .route("/templates/preview/:slug", get(routes::template_preview))
+        .route("/templates/download/:slug", get(routes::template_download))
+        .route("/templates/license/:slug", get(routes::template_license))
+        .route("/plugins", get(routes::plugins_catalog))
+        .route("/download", get(routes::download_page))
         .route("/post/:slug", get(routes::post_detail))
         .route("/page/:slug", get(routes::page_detail))
         .route("/category/:slug", get(routes::category_archive))

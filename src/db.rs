@@ -20,7 +20,38 @@ pub async fn init_pool(database_url: &str) -> Result<SqlitePool, sqlx::Error> {
 
     ensure_column(&pool, "posts", "seo_description", "TEXT NOT NULL DEFAULT ''").await?;
 
-    // Seed a default static page ("Tentang") if not present.
+    // Themes & Plugins directory tables
+    sqlx::raw_sql(
+        r#"
+        CREATE TABLE IF NOT EXISTS themes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            slug TEXT NOT NULL UNIQUE,
+            category TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            features TEXT NOT NULL,
+            is_free INTEGER NOT NULL DEFAULT 1,
+            price_label TEXT NOT NULL DEFAULT 'Gratis',
+            version TEXT NOT NULL DEFAULT '1.0.0'
+        );
+
+        CREATE TABLE IF NOT EXISTS plugins (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            slug TEXT NOT NULL UNIQUE,
+            category TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            version TEXT NOT NULL DEFAULT '1.0.0',
+            is_free INTEGER NOT NULL DEFAULT 1,
+            price_label TEXT NOT NULL DEFAULT 'Gratis (Built-in)',
+            doc_url TEXT NOT NULL DEFAULT '/download'
+        );
+        "#,
+    )
+    .execute(&pool)
+    .await?;
+
+    // Seed default static page ("Tentang") if not present.
     sqlx::query(
         r#"
         INSERT OR IGNORE INTO posts (title, slug, excerpt, content, status, post_type, author_id, published_at)
@@ -34,6 +65,97 @@ pub async fn init_pool(database_url: &str) -> Result<SqlitePool, sqlx::Error> {
             1,
             datetime('now')
         )
+        "#,
+    )
+    .execute(&pool)
+    .await?;
+
+    // Seed real starter themes (Free & Pro)
+    sqlx::raw_sql(
+        r#"
+        INSERT OR IGNORE INTO themes (name, slug, category, summary, features, is_free, price_label, version) VALUES
+        (
+            'Ovideas University',
+            'university',
+            'University',
+            'Template portal kampus, fakultas, program studi, berita akademik, dan informasi PMB.',
+            'Hero Kampus & PMB|Daftar Fakultas & Prodi|Agenda & Pengumuman Akademik|Responsif & SEO-Ready',
+            1,
+            'Gratis (MIT)',
+            '1.0.0'
+        ),
+        (
+            'Ovideas News',
+            'news',
+            'News',
+            'Template portal berita & media online berkecepatan tinggi dengan grid headline dan kategori.',
+            'Headline Berita Utama|Grid Kategori & Tag|Sidebar Berita Populer|Kecepatan SSR < 5ms',
+            1,
+            'Gratis (MIT)',
+            '1.0.0'
+        ),
+        (
+            'Ovideas OJS Journal',
+            'ojs',
+            'OJS',
+            'Template portal jurnal ilmiah ala OJS untuk penerbitan artikel riset, volume/issue, abstrak, dan DOI.',
+            'Arsip Volume & Issue|Halaman Abstrak & Sitasi|Metadata Google Scholar|Alur Submit Naskah',
+            0,
+            'Rp 350.000 (Pro)',
+            '1.0.0'
+        ),
+        (
+            'Ovideas Commerce',
+            'ecommerce',
+            'E-Commerce',
+            'Template toko online modern dengan etalase produk, filter kategori, dan keranjang belanja.',
+            'Etalase Produk & Harga|Filter Kategori|Keranjang Belanja Interaktif|Checkout WhatsApp & API',
+            0,
+            'Rp 450.000 (Pro)',
+            '1.0.0'
+        );
+
+        INSERT OR IGNORE INTO plugins (name, slug, category, summary, version, is_free, price_label, doc_url) VALUES
+        (
+            'Ovideas Static Exporter',
+            'static-exporter',
+            'Deployment',
+            'Ekspor seluruh portal CMS ke HTML statis, search.json, dan .nojekyll untuk GitHub Pages.',
+            '1.0.0',
+            1,
+            'Gratis (Built-in)',
+            '/download'
+        ),
+        (
+            'SEO & XML Sitemap',
+            'seo-sitemap',
+            'SEO',
+            'Meta description per artikel/halaman, /sitemap.xml otomatis, dan feed RSS 2.0 (/feed.xml).',
+            '1.0.0',
+            1,
+            'Gratis (Built-in)',
+            '/sitemap.xml'
+        ),
+        (
+            'Category & Tag Engine',
+            'taxonomy-engine',
+            'Content',
+            'Pengelompokan artikel berbasis kategori, arsip kategori, dan tag multi-relasi di SQLite.',
+            '1.0.0',
+            1,
+            'Gratis (Built-in)',
+            '/category/umum'
+        ),
+        (
+            'OJS Citation & DOI Bridge',
+            'ojs-doi-bridge',
+            'Academic',
+            'Modul integrasi metadata Crossref DOI, BibTeX export, dan indeksasi Google Scholar.',
+            '1.0.0',
+            0,
+            'Rp 250.000 (Pro)',
+            '/templates/preview/ojs'
+        );
         "#,
     )
     .execute(&pool)

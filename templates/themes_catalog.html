@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Direktori Template — {{ site_name }}{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <h1>Direktori Template Ovideas</h1>
+    <p>Template profesional siap pakai untuk kampus, media berita, jurnal ilmiah OJS, hingga toko online.</p>
+    <div class="category-bar">
+        <a href="/templates" class="badge">Semua</a>
+        <a href="/templates?cat=University" class="badge">University</a>
+        <a href="/templates?cat=News" class="badge">News</a>
+        <a href="/templates?cat=OJS" class="badge">OJS</a>
+        <a href="/templates?cat=E-Commerce" class="badge">E-Commerce</a>
+    </div>
+</section>
+
+<section class="grid-2" style="margin-top: 1rem;">
+    {% for theme in themes %}
+    <div class="card">
+        <div>
+            <div class="card-top">
+                <span class="badge">{{ theme.category }}</span>
+                {% if theme.is_free == 1 %}
+                    <span class="badge badge-free">{{ theme.price_label }}</span>
+                {% else %}
+                    <span class="badge badge-pro">{{ theme.price_label }}</span>
+                {% endif %}
+            </div>
+            <h3>{{ theme.name }} <small style="color: var(--muted); font-weight: 500;">v{{ theme.version }}</small></h3>
+            <p style="color: var(--muted); margin: 0;">{{ theme.summary }}</p>
+            <ul class="feature-list">
+                {% for feat in theme.feature_list() %}
+                    <li>{{ feat }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="actions">
+            <a href="/templates/preview/{{ theme.slug }}" class="btn btn-secondary" target="_blank">Live Preview</a>
+            {% if theme.is_free == 1 %}
+                {% if is_static %}
+                    <a href="/downloads/{{ theme.slug }}.zip" class="btn">Download ZIP</a>
+                {% else %}
+                    <a href="/templates/download/{{ theme.slug }}" class="btn">Download ZIP</a>
+                {% endif %}
+            {% else %}
+                <a href="/templates/license/{{ theme.slug }}" class="btn btn-yellow">Beli Lisensi Pro</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</section>
+{% endblock %}

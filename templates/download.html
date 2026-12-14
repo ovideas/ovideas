@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Unduh &amp; Instal Ovideas — {{ site_name }}{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <h1>Unduh &amp; Jalankan Ovideas di Server Anda</h1>
+    <p>Bebas pakai selamanya (Lisensi MIT). Kompilasi menjadi satu binary Rust dengan database SQLite otomatis.</p>
+</section>
+
+<section class="grid-2" style="margin-top: 1rem;">
+    <div class="card">
+        <div>
+            <span class="badge badge-free">Paket Source Resmi (v0.1.0)</span>
+            <h3 style="margin-top: 0.75rem;">Unduh Arsip ZIP dari GitHub</h3>
+            <p style="color: var(--muted);">Cocok untuk langsung dijalankan di VPS Linux, macOS, atau Windows dengan Rust terpasang.</p>
+        </div>
+        <div class="actions" style="margin-top: 1rem;">
+            <a href="https://github.com/ovideas/ovideas/archive/refs/heads/main.zip" class="btn">Download Ovideas (.zip)</a>
+            <a href="https://github.com/ovideas/ovideas" target="_blank" rel="noopener" class="btn btn-secondary">Buka Repository</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div>
+            <span class="badge">Instalasi Cepat via Terminal</span>
+            <h3 style="margin-top: 0.75rem;">Clone &amp; Jalankan dalam 3 Baris</h3>
+            <div class="code-box">git clone https://github.com/ovideas/ovideas.git<br>cd ovideas &amp;&amp; cp .env.example .env<br>cargo run --release</div>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="card">
+        <h3 style="margin-top: 0;">Kebutuhan Server Minimum</h3>
+        <ul class="feature-list" style="margin-bottom: 0;">
+            <li><strong>RAM:</strong> 64 MB minimum (pemakaian normal ~15–30 MB RAM).</li>
+            <li><strong>Database:</strong> Tidak perlu instal MySQL/PostgreSQL (SQLite otomatis dibuat saat startup).</li>
+            <li><strong>Reverse Proxy (Opsional):</strong> Caddy atau Nginx untuk HTTPS otomatis pada domain Anda.</li>
+        </ul>
+    </div>
+</section>
+{% endblock %}
