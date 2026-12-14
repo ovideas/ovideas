@@ -152,7 +152,7 @@ const UNIVERSITY_HTML: &str = r##"<!DOCTYPE html>
     <div class="card"><h3>Fakultas Ilmu Pendidikan</h3><p>Teknologi Pembelajaran, Kurikulum Modern, dan Riset Pedagogi.</p></div>
   </div>
 </main>
-<footer>Universitas Nusantara &mdash; Ditenagai oleh Ovideas CMS (Rust + SQLite)</footer>
+<footer>Universitas Nusantara &mdash; Ditenagai oleh Ovideas CMS</footer>
 </body>
 </html>"##;
 
@@ -187,7 +187,7 @@ const NEWS_HTML: &str = r##"<!DOCTYPE html>
   <div class="logo">WARTATEK.ID</div>
   <div>Nasional &middot; Teknologi &middot; Ekonomi &middot; Opini</div>
 </header>
-<div class="ticker">BREAKING: Portal berita berbasis Rust &amp; SQLite mampu melayani ribuan pembaca per detik dengan RAM di bawah 30 MB.</div>
+<div class="ticker">BREAKING: Portal berita modern dengan arsitektur berkecepatan tinggi, siap melayani ribuan pembaca secara bersamaan.</div>
 <main class="wrap">
   <article class="headline">
     <span class="tag">TEKNOLOGI</span>
