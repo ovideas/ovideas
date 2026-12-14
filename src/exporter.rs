@@ -129,10 +129,10 @@ pub async fn export_site(
     fs::write(out.join("download/index.html"), download_html)?;
     written_files += 1;
 
-    // 3. Render theme previews, Free ZIP packages, and Pro license pages
+    // 3. Render theme previews (with dynamic DB posts), Free ZIP packages, and Pro license pages
     fs::create_dir_all(out.join("downloads"))?;
     for theme in &all_themes {
-        if let Some(preview_html) = themes::render_theme_html(&theme.slug) {
+        if let Some(preview_html) = themes::render_theme_preview(&theme.slug, &posts, &categories) {
             let preview_dir = out.join("templates/preview").join(&theme.slug);
             fs::create_dir_all(&preview_dir)?;
             fs::write(preview_dir.join("index.html"), preview_html)?;

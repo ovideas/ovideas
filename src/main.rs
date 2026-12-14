@@ -70,6 +70,8 @@ async fn main() {
         .route("/admin/export", post(admin::export_static))
         .route("/admin/categories", get(admin::categories_page).post(admin::create_category))
         .route("/admin/categories/:id/delete", post(admin::delete_category))
+        .route("/admin/themes", get(admin::themes_page))
+        .route("/admin/themes/:slug/activate", post(admin::activate_theme))
         .route("/admin/posts/new", get(admin::new_post_page).post(admin::create_post))
         .route("/admin/posts/:id/edit", get(admin::edit_post_page).post(admin::update_post))
         .route("/admin/posts/:id/delete", post(admin::delete_post))

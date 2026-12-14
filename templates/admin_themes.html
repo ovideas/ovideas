@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Tema &amp; Tampilan — {{ site_name }}{% endblock %}
+
+{% block content %}
+<section class="admin-panel">
+    <div class="admin-header">
+        <div>
+            <h1 style="margin: 0;">Tema &amp; Tampilan</h1>
+            <p style="margin: 0.25rem 0 0; color: var(--muted);">Tema aktif saat ini: <strong>{{ active_theme }}</strong></p>
+        </div>
+        <a href="/admin" class="btn btn-secondary">&larr; Kembali ke Dashboard</a>
+    </div>
+
+    <div class="grid-2">
+        {% for theme in themes %}
+        <div class="card">
+            <div>
+                <div class="card-top">
+                    <span class="badge">{{ theme.category }}</span>
+                    {% if theme.is_free == 1 %}
+                        <span class="badge badge-free">{{ theme.price_label }}</span>
+                    {% else %}
+                        <span class="badge badge-pro">{{ theme.price_label }}</span>
+                    {% endif %}
+                </div>
+                <h3>{{ theme.name }}</h3>
+                <p style="color: var(--muted); margin: 0 0 1rem;">{{ theme.summary }}</p>
+            </div>
+            <div class="actions">
+                <a href="/templates/preview/{{ theme.slug }}" target="_blank" class="btn btn-secondary">Live Preview</a>
+                {% if active_theme == theme.slug %}
+                    <span class="badge badge-free">Aktif</span>
+                {% else %}
+                    <form method="post" action="/admin/themes/{{ theme.slug }}/activate" style="margin: 0;">
+                        <button type="submit" class="btn">Aktifkan Tema</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

@@ -9,8 +9,8 @@ use sqlx::{Row, SqlitePool};
 
 use crate::{
     exporter,
-    models::{AdminPostRow, CategoryItem, EditablePost, PageLink},
-    routes::{load_nav_pages, AppError, AppState},
+    models::{AdminPostRow, CategoryItem, EditablePost, PageLink, ThemeItem},
+    routes::{load_nav_pages, load_themes, AppError, AppState},
 };
 
 const SESSION_COOKIE_NAME: &str = "ovideas_session";
@@ -60,6 +60,17 @@ struct CategoriesTemplate {
     is_static: bool,
     categories: Vec<CategoryItem>,
     error: Option<String>,
+}
+
+#[derive(Template)]
+#[template(path = "admin_themes.html")]
+struct AdminThemesTemplate {
+    site_name: &'static str,
+    meta_description: String,
+    pages: Vec<PageLink>,
+    is_static: bool,
+    themes: Vec<ThemeItem>,
+    active_theme: String,
 }
 
 #[derive(Deserialize)]
@@ -689,4 +700,51 @@ pub async fn delete_category(
         .await?;
 
     Ok(Redirect::to("/admin/categories").into_response())
+}
+
+/// Renders the Appearance -> Themes manager in `/admin/themes`.
+pub async fn themes_page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    if !is_authenticated(&headers, &state.session_token) {
+        return Ok(Redirect::to("/admin/login").into_response());
+    }
+
+    let pages = load_nav_pages(&state.pool).await?;
+    let themes = load_themes(&state.pool).await?;
+    let active_row = sqlx::query("SELECT value FROM settings WHERE key = 'active_theme' LIMIT 1")
+        .fetch_optional(&state.pool)
+        .await?;
+    let active_theme = active_row
+        .and_then(|r| r.try_get::<String, _>("value").ok())
+        .unwrap_or_else(|| "default".to_string());
+
+    Ok(AdminThemesTemplate {
+        site_name: "Ovideas",
+        meta_description: "Kelola Tema Ovideas".to_string(),
+        pages,
+        is_static: false,
+        themes,
+        active_theme,
+    }
+    .into_response())
+}
+
+/// Activates a theme in SQLite `settings`.
+pub async fn activate_theme(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+) -> Result<Response, AppError> {
+    if !is_authenticated(&headers, &state.session_token) {
+        return Ok(Redirect::to("/admin/login").into_response());
+    }
+
+    sqlx::query("INSERT OR REPLACE INTO settings (key, value) VALUES ('active_theme', ?)")
+        .bind(&slug)
+        .execute(&state.pool)
+        .await?;
+
+    Ok(Redirect::to("/admin/themes").into_response())
 }

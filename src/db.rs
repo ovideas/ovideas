@@ -46,6 +46,13 @@ pub async fn init_pool(database_url: &str) -> Result<SqlitePool, sqlx::Error> {
             price_label TEXT NOT NULL DEFAULT 'Gratis (Built-in)',
             doc_url TEXT NOT NULL DEFAULT '/download'
         );
+
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+
+        INSERT OR IGNORE INTO settings (key, value) VALUES ('active_theme', 'default');
         "#,
     )
     .execute(&pool)

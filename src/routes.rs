@@ -264,15 +264,41 @@ pub async fn templates_catalog(
     })
 }
 
-/// Renders a live standalone preview of any theme (`/templates/preview/:slug`).
-pub async fn template_preview(Path(slug): Path<String>) -> Response {
-    match themes::render_theme_html(&slug) {
-        Some(html) => Html(html).into_response(),
-        None => (
+/// Renders a live, database-driven preview of any theme (`/templates/preview/:slug`).
+pub async fn template_preview(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> Result<Response, AppError> {
+    let categories = load_categories(&state.pool).await?;
+    let posts = sqlx::query_as::<_, PostSummary>(
+        r#"
+        SELECT
+            p.id,
+            p.title,
+            p.slug,
+            p.excerpt,
+            p.published_at,
+            c.name AS category_name,
+            c.slug AS category_slug,
+            u.username AS author_name
+        FROM posts p
+        JOIN users u ON u.id = p.author_id
+        LEFT JOIN categories c ON c.id = p.category_id
+        WHERE p.status = 'published' AND p.post_type = 'post'
+        ORDER BY p.published_at DESC, p.id DESC
+        LIMIT 12
+        "#,
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    match themes::render_theme_preview(&slug, &posts, &categories) {
+        Some(html) => Ok(Html(html).into_response()),
+        None => Ok((
             StatusCode::NOT_FOUND,
             Html("<h1>404 - Template tidak ditemukan</h1>"),
         )
-            .into_response(),
+            .into_response()),
     }
 }
 
