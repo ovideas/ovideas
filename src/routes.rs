@@ -76,6 +76,16 @@ pub struct LicenseTemplate {
 }
 
 #[derive(Template)]
+#[template(path = "plugin_license.html")]
+pub struct PluginLicenseTemplate {
+    pub site_name: &'static str,
+    pub meta_description: String,
+    pub pages: Vec<PageLink>,
+    pub plugin: PluginItem,
+    pub is_static: bool,
+}
+
+#[derive(Template)]
 #[template(path = "post.html")]
 pub struct PostTemplate {
     pub site_name: &'static str,
@@ -154,7 +164,7 @@ pub async fn load_themes(pool: &SqlitePool) -> Result<Vec<ThemeItem>, sqlx::Erro
 
 pub async fn load_plugins(pool: &SqlitePool) -> Result<Vec<PluginItem>, sqlx::Error> {
     sqlx::query_as::<_, PluginItem>(
-        "SELECT id, name, slug, category, summary, version, is_free, price_label, doc_url FROM plugins ORDER BY id ASC",
+        "SELECT id, name, slug, category, summary, version, is_free, price_label, doc_url, is_enabled FROM plugins ORDER BY id ASC",
     )
     .fetch_all(pool)
     .await
@@ -388,6 +398,73 @@ pub async fn plugins_catalog(State(state): State<AppState>) -> Result<impl IntoR
         plugins,
         is_static: false,
     })
+}
+
+/// Downloads a free plugin as a `.zip` package or redirects to the Pro license page.
+pub async fn plugin_download(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> Result<Response, AppError> {
+    let plugin = sqlx::query_as::<_, PluginItem>(
+        "SELECT id, name, slug, category, summary, version, is_free, price_label, doc_url, is_enabled FROM plugins WHERE slug = ? LIMIT 1",
+    )
+    .bind(&slug)
+    .fetch_optional(&state.pool)
+    .await?;
+
+    let Some(plugin) = plugin else {
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Html("<h1>404 - Plugin tidak ditemukan</h1>"),
+        )
+            .into_response());
+    };
+
+    if plugin.is_free == 0 {
+        return Ok(Redirect::to(&format!("/plugins/license/{}", plugin.slug)).into_response());
+    }
+
+    let zip_bytes = themes::build_plugin_zip(&plugin);
+    let disposition = format!("attachment; filename=\"ovideas-plugin-{}.zip\"", plugin.slug);
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/zip".to_string()),
+            (header::CONTENT_DISPOSITION, disposition),
+        ],
+        zip_bytes,
+    )
+        .into_response())
+}
+
+/// Renders the Pro plugin license & purchase detail page (`/plugins/license/:slug`).
+pub async fn plugin_license(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> Result<Response, AppError> {
+    let pages = load_nav_pages(&state.pool).await?;
+    let plugin = sqlx::query_as::<_, PluginItem>(
+        "SELECT id, name, slug, category, summary, version, is_free, price_label, doc_url, is_enabled FROM plugins WHERE slug = ? LIMIT 1",
+    )
+    .bind(&slug)
+    .fetch_optional(&state.pool)
+    .await?;
+
+    let Some(plugin) = plugin else {
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Html("<h1>404 - Plugin tidak ditemukan</h1>"),
+        )
+            .into_response());
+    };
+
+    Ok(PluginLicenseTemplate {
+        site_name: "Ovideas",
+        meta_description: format!("Lisensi Resmi {}", plugin.name),
+        pages,
+        plugin,
+        is_static: false,
+    }
+    .into_response())
 }
 
 /// Renders the self-hosted Ovideas download & installation page (`/download`).

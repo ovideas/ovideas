@@ -1,16 +1,18 @@
 use askama::Template;
 use axum::{
-    extract::{Form, Path, Query, State},
+    extract::{Form, Multipart, Path, Query, State},
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
 };
 use serde::Deserialize;
 use sqlx::{Row, SqlitePool};
+use std::{fs, path::Path as FsPath};
 
 use crate::{
     exporter,
-    models::{AdminPostRow, CategoryItem, EditablePost, PageLink, ThemeItem},
-    routes::{load_nav_pages, load_themes, AppError, AppState},
+    models::{AdminPostRow, CategoryItem, EditablePost, PageLink, PluginItem, ThemeItem},
+    routes::{load_nav_pages, load_plugins, load_themes, AppError, AppState},
+    themes,
 };
 
 const SESSION_COOKIE_NAME: &str = "ovideas_session";
@@ -71,6 +73,20 @@ struct AdminThemesTemplate {
     is_static: bool,
     themes: Vec<ThemeItem>,
     active_theme: String,
+    notice: Option<String>,
+    error: Option<String>,
+}
+
+#[derive(Template)]
+#[template(path = "admin_plugins.html")]
+struct AdminPluginsTemplate {
+    site_name: &'static str,
+    meta_description: String,
+    pages: Vec<PageLink>,
+    is_static: bool,
+    plugins: Vec<PluginItem>,
+    notice: Option<String>,
+    error: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -727,8 +743,222 @@ pub async fn themes_page(
         is_static: false,
         themes,
         active_theme,
+        notice: None,
+        error: None,
     }
     .into_response())
+}
+
+/// Imports a `.zip` theme package into `installed_themes/` and registers it in SQLite.
+pub async fn import_theme(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    mut multipart: Multipart,
+) -> Result<Response, AppError> {
+    if !is_authenticated(&headers, &state.session_token) {
+        return Ok(Redirect::to("/admin/login").into_response());
+    }
+
+    let mut pkg_name = String::new();
+    let mut pkg_category = "Custom".to_string();
+    let mut zip_bytes: Option<Vec<u8>> = None;
+    let mut filename_stem = String::new();
+
+    while let Ok(Some(field)) = multipart.next_field().await {
+        match field.name() {
+            Some("name") => {
+                pkg_name = field.text().await.unwrap_or_default().trim().to_string();
+            }
+            Some("category") => {
+                let c = field.text().await.unwrap_or_default().trim().to_string();
+                if !c.is_empty() {
+                    pkg_category = c;
+                }
+            }
+            Some("package") => {
+                if let Some(fname) = field.file_name() {
+                    filename_stem = fname.trim_end_matches(".zip").to_string();
+                }
+                if let Ok(bytes) = field.bytes().await {
+                    zip_bytes = Some(bytes.to_vec());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let Some(bytes) = zip_bytes.filter(|b| themes::is_valid_zip(b)) else {
+        let pages = load_nav_pages(&state.pool).await?;
+        let themes = load_themes(&state.pool).await?;
+        let active_theme = "default".to_string();
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            AdminThemesTemplate {
+                site_name: "Ovideas",
+                meta_description: "Kelola Tema Ovideas".to_string(),
+                pages,
+                is_static: false,
+                themes,
+                active_theme,
+                notice: None,
+                error: Some("File tidak valid. Unggah arsip .zip template yang sah.".to_string()),
+            },
+        )
+            .into_response());
+    };
+
+    if pkg_name.is_empty() {
+        pkg_name = if filename_stem.is_empty() {
+            "Imported Theme".to_string()
+        } else {
+            filename_stem.clone()
+        };
+    }
+    let slug = slugify(&pkg_name);
+
+    let _ = fs::create_dir_all("installed_themes");
+    let dest = FsPath::new("installed_themes").join(format!("{}.zip", slug));
+    let _ = fs::write(dest, &bytes);
+
+    sqlx::query(
+        r#"
+        INSERT OR IGNORE INTO themes (name, slug, category, summary, features, is_free, price_label, version)
+        VALUES (?, ?, ?, 'Template hasil import (.zip) oleh administrator.', 'Diimport dari paket .zip|Siap diaktifkan', 1, 'Imported', '1.0.0')
+        "#,
+    )
+    .bind(&pkg_name)
+    .bind(&slug)
+    .bind(&pkg_category)
+    .execute(&state.pool)
+    .await?;
+
+    Ok(Redirect::to("/admin/themes").into_response())
+}
+
+/// Renders the Plugins manager (`/admin/plugins`).
+pub async fn plugins_page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    if !is_authenticated(&headers, &state.session_token) {
+        return Ok(Redirect::to("/admin/login").into_response());
+    }
+
+    let pages = load_nav_pages(&state.pool).await?;
+    let plugins = load_plugins(&state.pool).await?;
+
+    Ok(AdminPluginsTemplate {
+        site_name: "Ovideas",
+        meta_description: "Kelola & Import Plugin Ovideas".to_string(),
+        pages,
+        is_static: false,
+        plugins,
+        notice: None,
+        error: None,
+    }
+    .into_response())
+}
+
+/// Imports a `.zip` plugin package into `installed_plugins/` and registers it in SQLite.
+pub async fn import_plugin(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    mut multipart: Multipart,
+) -> Result<Response, AppError> {
+    if !is_authenticated(&headers, &state.session_token) {
+        return Ok(Redirect::to("/admin/login").into_response());
+    }
+
+    let mut pkg_name = String::new();
+    let mut pkg_category = "Extension".to_string();
+    let mut zip_bytes: Option<Vec<u8>> = None;
+    let mut filename_stem = String::new();
+
+    while let Ok(Some(field)) = multipart.next_field().await {
+        match field.name() {
+            Some("name") => {
+                pkg_name = field.text().await.unwrap_or_default().trim().to_string();
+            }
+            Some("category") => {
+                let c = field.text().await.unwrap_or_default().trim().to_string();
+                if !c.is_empty() {
+                    pkg_category = c;
+                }
+            }
+            Some("package") => {
+                if let Some(fname) = field.file_name() {
+                    filename_stem = fname.trim_end_matches(".zip").to_string();
+                }
+                if let Ok(bytes) = field.bytes().await {
+                    zip_bytes = Some(bytes.to_vec());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let Some(bytes) = zip_bytes.filter(|b| themes::is_valid_zip(b)) else {
+        let pages = load_nav_pages(&state.pool).await?;
+        let plugins = load_plugins(&state.pool).await?;
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            AdminPluginsTemplate {
+                site_name: "Ovideas",
+                meta_description: "Kelola & Import Plugin Ovideas".to_string(),
+                pages,
+                is_static: false,
+                plugins,
+                notice: None,
+                error: Some("File tidak valid. Unggah arsip .zip plugin yang sah.".to_string()),
+            },
+        )
+            .into_response());
+    };
+
+    if pkg_name.is_empty() {
+        pkg_name = if filename_stem.is_empty() {
+            "Imported Plugin".to_string()
+        } else {
+            filename_stem.clone()
+        };
+    }
+    let slug = slugify(&pkg_name);
+
+    let _ = fs::create_dir_all("installed_plugins");
+    let dest = FsPath::new("installed_plugins").join(format!("{}.zip", slug));
+    let _ = fs::write(dest, &bytes);
+
+    sqlx::query(
+        r#"
+        INSERT OR IGNORE INTO plugins (name, slug, category, summary, version, is_free, price_label, doc_url, is_enabled)
+        VALUES (?, ?, ?, 'Plugin hasil import (.zip) oleh administrator.', '1.0.0', 1, 'Imported', '/plugins', 1)
+        "#,
+    )
+    .bind(&pkg_name)
+    .bind(&slug)
+    .bind(&pkg_category)
+    .execute(&state.pool)
+    .await?;
+
+    Ok(Redirect::to("/admin/plugins").into_response())
+}
+
+/// Toggles a plugin's active status (`is_enabled`).
+pub async fn toggle_plugin(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+) -> Result<Response, AppError> {
+    if !is_authenticated(&headers, &state.session_token) {
+        return Ok(Redirect::to("/admin/login").into_response());
+    }
+
+    sqlx::query("UPDATE plugins SET is_enabled = CASE WHEN is_enabled = 1 THEN 0 ELSE 1 END WHERE slug = ?")
+        .bind(&slug)
+        .execute(&state.pool)
+        .await?;
+
+    Ok(Redirect::to("/admin/plugins").into_response())
 }
 
 /// Activates a theme in SQLite `settings`.

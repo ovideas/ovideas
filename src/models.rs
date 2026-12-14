@@ -126,4 +126,5 @@ pub struct PluginItem {
     pub is_free: i64,
     pub price_label: String,
     pub doc_url: String,
+    pub is_enabled: i64,
 }

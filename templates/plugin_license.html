@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Lisensi Pro {{ plugin.name }} — {{ site_name }}{% endblock %}
+
+{% block content %}
+<section class="admin-panel">
+    <div class="card-top">
+        <span class="badge">{{ plugin.category }}</span>
+        <span class="badge badge-pro">{{ plugin.price_label }}</span>
+    </div>
+    <h1 style="margin: 0.5rem 0;">{{ plugin.name }} <small style="color: var(--muted); font-weight: 500;">v{{ plugin.version }}</small></h1>
+    <p style="color: var(--muted);">{{ plugin.summary }}</p>
+
+    <h3>Yang Anda Dapatkan:</h3>
+    <ul class="feature-list">
+        <li>Paket instalasi plugin <code>.zip</code> siap import langsung di <code>/admin/plugins</code></li>
+        <li>Lisensi penggunaan penuh untuk domain &amp; server Anda sendiri</li>
+        <li>Pembaruan versi &amp; dukungan teknis resmi selama 1 tahun</li>
+    </ul>
+
+    <div class="actions" style="margin-top: 1.5rem;">
+        <a href="https://github.com/ovideas/ovideas/issues/new?title=Order%20Lisensi%20Plugin%20Pro:%20{{ plugin.name }}&body=Halo%20tim%20Ovideas%2C%20saya%20ingin%20memesan%20lisensi%20Pro%20untuk%20plugin%20{{ plugin.name }}." target="_blank" rel="noopener" class="btn btn-yellow">Pesan Lisensi via GitHub</a>
+        <a href="/plugins" class="btn btn-secondary">&larr; Kembali ke Direktori Plugin</a>
+    </div>
+</section>
+{% endblock %}

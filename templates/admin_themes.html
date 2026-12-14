@@ -12,6 +12,38 @@
         <a href="/admin" class="btn btn-secondary">&larr; Kembali ke Dashboard</a>
     </div>
 
+    {% match error %}
+        {% when Some with (msg) %}
+            <div class="alert-error">{{ msg }}</div>
+        {% when None %}
+    {% endmatch %}
+    {% match notice %}
+        {% when Some with (msg) %}
+            <div class="alert-success">{{ msg }}</div>
+        {% when None %}
+    {% endmatch %}
+
+    <form method="post" action="/admin/themes/import" enctype="multipart/form-data" class="card" style="margin-bottom: 1.5rem;">
+        <h3 style="margin-top: 0;">Import Template Baru (.zip)</h3>
+        <div class="grid-2">
+            <div class="form-group">
+                <label for="theme-name">Nama Template (opsional)</label>
+                <input type="text" id="theme-name" name="name" placeholder="Misal: Ovideas Kampus">
+            </div>
+            <div class="form-group">
+                <label for="theme-cat">Kategori</label>
+                <input type="text" id="theme-cat" name="category" value="Custom">
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="theme-file">File Paket Template (.zip)</label>
+            <input type="file" id="theme-file" name="package" accept=".zip" required>
+        </div>
+        <div>
+            <button type="submit" class="btn">Upload &amp; Import Template</button>
+        </div>
+    </form>
+
     <div class="grid-2">
         {% for theme in themes %}
         <div class="card">

@@ -8,7 +8,7 @@ use crate::{
     routes::{
         build_rss_xml, build_sitemap_xml, load_categories, load_nav_pages, load_plugins,
         load_sitemap_entries, load_themes, CategoryTemplate, DownloadTemplate, IndexTemplate,
-        LicenseTemplate, PluginsTemplate, PostTemplate, ThemesTemplate,
+        LicenseTemplate, PluginLicenseTemplate, PluginsTemplate, PostTemplate, ThemesTemplate,
     },
     themes,
 };
@@ -111,12 +111,34 @@ pub async fn export_site(
         site_name: "Ovideas",
         meta_description: "Direktori plugin dan modul resmi Ovideas CMS.".to_string(),
         pages: pages.clone(),
-        plugins: all_plugins,
+        plugins: all_plugins.clone(),
         is_static: true,
     }
     .render()?;
     fs::write(out.join("plugins/index.html"), plugins_html)?;
     written_files += 1;
+
+    fs::create_dir_all(out.join("downloads"))?;
+    for plugin in &all_plugins {
+        if plugin.is_free == 1 {
+            let zip_bytes = themes::build_plugin_zip(plugin);
+            fs::write(out.join("downloads").join(format!("plugin-{}.zip", plugin.slug)), zip_bytes)?;
+            written_files += 1;
+        } else {
+            let p_dir = out.join("plugins/license").join(&plugin.slug);
+            fs::create_dir_all(&p_dir)?;
+            let p_html = PluginLicenseTemplate {
+                site_name: "Ovideas",
+                meta_description: format!("Lisensi Resmi {}", plugin.name),
+                pages: pages.clone(),
+                plugin: plugin.clone(),
+                is_static: true,
+            }
+            .render()?;
+            fs::write(p_dir.join("index.html"), p_html)?;
+            written_files += 1;
+        }
+    }
 
     fs::create_dir_all(out.join("download"))?;
     let download_html = DownloadTemplate {

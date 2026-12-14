@@ -19,6 +19,7 @@ pub async fn init_pool(database_url: &str) -> Result<SqlitePool, sqlx::Error> {
         .await?;
 
     ensure_column(&pool, "posts", "seo_description", "TEXT NOT NULL DEFAULT ''").await?;
+    ensure_column(&pool, "plugins", "is_enabled", "INTEGER NOT NULL DEFAULT 1").await?;
 
     // Themes & Plugins directory tables
     sqlx::raw_sql(

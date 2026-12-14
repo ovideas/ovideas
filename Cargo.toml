@@ -7,7 +7,7 @@ license = "MIT"
 repository = "https://github.com/ovideas/ovideas"
 
 [dependencies]
-axum = "0.7"
+axum = { version = "0.7", features = ["multipart"] }
 tokio = { version = "1", features = ["full"] }
 sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "migrate", "chrono"] }
 askama = "0.12"

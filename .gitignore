@@ -15,8 +15,10 @@ data/
 .env.*
 !.env.example
 
-# Uploaded media
+# Uploaded media & imported packages
 uploads/
+installed_themes/
+installed_plugins/
 
 # Reference folder (local only)
 SCALEUP_GITHUB.IO/

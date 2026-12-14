@@ -1,4 +1,4 @@
-use crate::models::{CategoryItem, PostSummary};
+use crate::models::{CategoryItem, PluginItem, PostSummary};
 
 fn escape_html(raw: &str) -> String {
     raw.replace('&', "&amp;")
@@ -413,11 +413,37 @@ fn crc32(data: &[u8]) -> u32 {
 pub fn build_theme_zip(slug: &str) -> Option<Vec<u8>> {
     let html = render_theme_preview(slug, &[], &[])?;
     let readme = format!(
-        "# Ovideas Theme (Free Edition): {}\n\nCara Pakai di Ovideas CMS:\n1. Jalankan Ovideas CMS di server Anda.\n2. Masuk ke /admin/themes lalu pilih tema {} dan klik Aktifkan Tema.\n3. Versi gratis membatasi 3 item terbaru; upgrade ke Pro untuk fitur penuh.\n",
-        slug, slug
+        "# Ovideas Theme (Free Edition): {}\n\nCara Pakai di Ovideas CMS:\n1. Jalankan Ovideas CMS di server Anda.\n2. Masuk ke /admin/themes lalu import ZIP ini atau klik Aktifkan Tema.\n3. Versi gratis membatasi 3 item terbaru; upgrade ke Pro untuk fitur penuh.\n",
+        slug
     );
     Some(build_zip(&[
         ("index.html", html.as_bytes()),
         ("README.md", readme.as_bytes()),
     ]))
+}
+
+/// Builds the downloadable ZIP package for a free Ovideas plugin.
+pub fn build_plugin_zip(plugin: &PluginItem) -> Vec<u8> {
+    let manifest = serde_json::json!({
+        "name": plugin.name,
+        "slug": plugin.slug,
+        "version": plugin.version,
+        "category": plugin.category,
+        "summary": plugin.summary,
+        "type": "ovideas-plugin"
+    });
+    let manifest_str = serde_json::to_string_pretty(&manifest).unwrap_or_default();
+    let readme = format!(
+        "# {}\n\n{}\n\nCara Import di Ovideas CMS:\n1. Buka /admin/plugins di server Ovideas Anda.\n2. Unggah file .zip ini pada form Import Plugin.\n3. Klik Aktifkan untuk menjalankan modul.\n",
+        plugin.name, plugin.summary
+    );
+    build_zip(&[
+        ("plugin.json", manifest_str.as_bytes()),
+        ("README.md", readme.as_bytes()),
+    ])
+}
+
+/// Checks whether uploaded bytes have a valid ZIP file signature (`PK\x03\x04`).
+pub fn is_valid_zip(bytes: &[u8]) -> bool {
+    bytes.len() >= 4 && bytes[0..4] == [0x50, 0x4B, 0x03, 0x04]
 }

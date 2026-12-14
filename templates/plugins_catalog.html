@@ -5,7 +5,7 @@
 {% block content %}
 <section class="hero">
     <h1>Direktori Plugin &amp; Modul Resmi</h1>
-    <p>Berbeda dengan CMS PHP yang rawan celah pihak ketiga, modul Ovideas terkompilasi aman di dalam Rust.</p>
+    <p>Unduh plugin gratis langsung atau dapatkan lisensi Pro, lalu import file <code>.zip</code> langsung dari Dashboard Admin Ovideas Anda.</p>
 </section>
 
 <section class="grid-2" style="margin-top: 1rem;">
@@ -24,7 +24,16 @@
             <p style="color: var(--muted); margin: 0 0 1.25rem;">{{ plugin.summary }}</p>
         </div>
         <div class="actions">
-            <a href="{{ plugin.doc_url }}" class="btn btn-secondary">Lihat Detail / Demo</a>
+            <a href="{{ plugin.doc_url }}" class="btn btn-secondary">Detail</a>
+            {% if plugin.is_free == 1 %}
+                {% if is_static %}
+                    <a href="/downloads/plugin-{{ plugin.slug }}.zip" class="btn">Download ZIP</a>
+                {% else %}
+                    <a href="/plugins/download/{{ plugin.slug }}" class="btn">Download ZIP</a>
+                {% endif %}
+            {% else %}
+                <a href="/plugins/license/{{ plugin.slug }}" class="btn btn-yellow">Beli Lisensi Pro</a>
+            {% endif %}
         </div>
     </div>
     {% endfor %}

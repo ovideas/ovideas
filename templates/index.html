@@ -104,7 +104,19 @@
                     {% endif %}
                 </div>
                 <h3>{{ plugin.name }} <small style="color: var(--muted); font-weight: 500;">v{{ plugin.version }}</small></h3>
-                <p style="color: var(--muted); margin: 0;">{{ plugin.summary }}</p>
+                <p style="color: var(--muted); margin: 0 0 1rem;">{{ plugin.summary }}</p>
+            </div>
+            <div class="actions">
+                <a href="{{ plugin.doc_url }}" class="btn btn-secondary">Detail</a>
+                {% if plugin.is_free == 1 %}
+                    {% if is_static %}
+                        <a href="/downloads/plugin-{{ plugin.slug }}.zip" class="btn">Download ZIP</a>
+                    {% else %}
+                        <a href="/plugins/download/{{ plugin.slug }}" class="btn">Download ZIP</a>
+                    {% endif %}
+                {% else %}
+                    <a href="/plugins/license/{{ plugin.slug }}" class="btn btn-yellow">Beli Lisensi Pro</a>
+                {% endif %}
             </div>
         </div>
         {% endfor %}

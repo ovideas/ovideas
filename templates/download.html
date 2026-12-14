@@ -32,11 +32,12 @@
 
 <section class="section">
     <div class="card">
-        <h3 style="margin-top: 0;">Kebutuhan Server Minimum</h3>
-        <ul class="feature-list" style="margin-bottom: 0;">
-            <li><strong>RAM:</strong> 64 MB minimum (pemakaian normal ~15–30 MB RAM).</li>
-            <li><strong>Database:</strong> Tidak perlu instal MySQL/PostgreSQL (SQLite otomatis dibuat saat startup).</li>
-            <li><strong>Reverse Proxy (Opsional):</strong> Caddy atau Nginx untuk HTTPS otomatis pada domain Anda.</li>
+        <h3 style="margin-top: 0;">Pasang di Domain &amp; Server Anda Sendiri (HTTPS Otomatis)</h3>
+        <p style="color: var(--muted); margin-top: 0;">Setelah Ovideas berjalan di port <code>3000</code>, arahkan domain Anda (misal <code>portalanda.com</code>) menggunakan Caddy untuk SSL HTTPS otomatis:</p>
+        <div class="code-box">portalanda.com {<br>&nbsp;&nbsp;reverse_proxy 127.0.0.1:3000<br>}</div>
+        <ul class="feature-list" style="margin-bottom: 0; margin-top: 1rem;">
+            <li><strong>Import Template &amp; Plugin:</strong> Buka <code>/admin/themes</code> dan <code>/admin/plugins</code> untuk langsung mengunggah paket <code>.zip</code> dan mengaktifkannya.</li>
+            <li><strong>Kebutuhan Server:</strong> RAM minimal 64 MB, tanpa perlu instal database server terpisah.</li>
         </ul>
     </div>
 </section>
