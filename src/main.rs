@@ -1,0 +1,57 @@
+mod db;
+mod models;
+mod routes;
+
+use std::net::SocketAddr;
+
+use axum::{routing::get, Router};
+use tower_http::{services::ServeDir, trace::TraceLayer};
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+
+use crate::routes::AppState;
+
+#[tokio::main]
+async fn main() {
+    dotenvy::dotenv().ok();
+
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "ovideas=debug,tower_http=info".into()),
+        )
+        .with(tracing_subscriber::fmt::layer())
+        .init();
+
+    let database_url = std::env::var("DATABASE_URL")
+        .unwrap_or_else(|_| "sqlite://ovideas.db?mode=rwc".to_string());
+    let server_addr = std::env::var("SERVER_ADDR")
+        .unwrap_or_else(|_| "127.0.0.1:3000".to_string());
+
+    let pool = db::init_pool(&database_url)
+        .await
+        .expect("Failed to initialize SQLite database pool");
+
+    let state = AppState { pool };
+
+    let app = Router::new()
+        .route("/", get(routes::index))
+        .route("/post/:slug", get(routes::post_detail))
+        .route("/health", get(routes::health))
+        .nest_service("/static", ServeDir::new("static"))
+        .layer(TraceLayer::new_for_http())
+        .with_state(state);
+
+    let addr: SocketAddr = server_addr
+        .parse()
+        .expect("Invalid SERVER_ADDR format (expected IP:PORT)");
+
+    tracing::info!("Ovideas listening on http://{}", addr);
+
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .expect("Failed to bind TCP listener");
+
+    axum::serve(listener, app)
+        .await
+        .expect("Server exited unexpectedly");
+}

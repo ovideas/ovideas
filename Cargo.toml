@@ -1,0 +1,20 @@
+[package]
+name = "ovideas"
+version = "0.1.0"
+edition = "2021"
+description = "Ovideas — Lightweight, fast, single-binary CMS built with Rust, Axum, SQLite, and Askama."
+license = "MIT"
+repository = "https://github.com/ovidemumtaz/ovideas"
+
+[dependencies]
+axum = "0.7"
+tokio = { version = "1", features = ["full"] }
+sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "migrate", "chrono"] }
+askama = "0.12"
+askama_axum = "0.4"
+serde = { version = "1", features = ["derive"] }
+chrono = { version = "0.4", features = ["serde"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+dotenvy = "0.15"
+tower-http = { version = "0.6", features = ["fs", "trace"] }

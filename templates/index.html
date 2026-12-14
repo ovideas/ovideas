@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}{{ site_name }} — Portal CMS Rust & SQLite{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <h1>{{ site_name }}</h1>
+    <p>Portal CMS cepat, ringan, dan aman dalam satu binary Rust + SQLite.</p>
+</section>
+
+<section class="post-list">
+    {% if posts.is_empty() %}
+        <p class="empty">Belum ada artikel yang diterbitkan.</p>
+    {% else %}
+        {% for post in posts %}
+        <article class="post-card">
+            <div class="meta">
+                {% match post.category_name %}
+                    {% when Some with (cat) %}
+                        <span class="badge">{{ cat }}</span>
+                    {% when None %}
+                {% endmatch %}
+                <span>Oleh {{ post.author_name }}</span>
+                {% match post.published_at %}
+                    {% when Some with (date) %}
+                        <span>· {{ date }}</span>
+                    {% when None %}
+                {% endmatch %}
+            </div>
+            <h2><a href="/post/{{ post.slug }}">{{ post.title }}</a></h2>
+            <p>{{ post.excerpt }}</p>
+        </article>
+        {% endfor %}
+    {% endif %}
+</section>
+{% endblock %}
