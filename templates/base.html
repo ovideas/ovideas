@@ -9,9 +9,12 @@
 <body>
     <header class="site-header">
         <div class="container">
-            <a class="brand" href="/">{{ site_name }}</a>
+            <a class="brand" href="/" aria-label="{{ site_name }}">
+                <img src="/static/ovideas-wordmark-brand.jpg" alt="{{ site_name }}" class="brand-logo">
+            </a>
             <nav>
                 <a href="/">Beranda</a>
+                <a href="/admin">Admin</a>
                 <a href="/health">Status</a>
             </nav>
         </div>
@@ -23,7 +26,7 @@
 
     <footer class="site-footer">
         <div class="container">
-            <p>Ditenagai oleh <strong>{{ site_name }}</strong> (Rust + Axum + SQLite).</p>
+            <p>Ditenagai oleh <strong>{{ site_name }}</strong> — Rust + Axum + SQLite.</p>
         </div>
     </footer>
 </body>

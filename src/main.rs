@@ -1,10 +1,14 @@
+mod admin;
 mod db;
 mod models;
 mod routes;
 
 use std::net::SocketAddr;
 
-use axum::{routing::get, Router};
+use axum::{
+    routing::{get, post},
+    Router,
+};
 use tower_http::{services::ServeDir, trace::TraceLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -26,17 +30,31 @@ async fn main() {
         .unwrap_or_else(|_| "sqlite://ovideas.db?mode=rwc".to_string());
     let server_addr = std::env::var("SERVER_ADDR")
         .unwrap_or_else(|_| "127.0.0.1:3000".to_string());
+    let admin_password = std::env::var("ADMIN_PASSWORD")
+        .unwrap_or_else(|_| "admin123".to_string());
+    let session_token = std::env::var("SESSION_SECRET")
+        .unwrap_or_else(|_| "ovideas-dev-secret-change-me".to_string());
 
     let pool = db::init_pool(&database_url)
         .await
         .expect("Failed to initialize SQLite database pool");
 
-    let state = AppState { pool };
+    let state = AppState {
+        pool,
+        admin_password,
+        session_token,
+    };
 
     let app = Router::new()
         .route("/", get(routes::index))
         .route("/post/:slug", get(routes::post_detail))
         .route("/health", get(routes::health))
+        .route("/admin", get(admin::dashboard))
+        .route("/admin/login", get(admin::login_page).post(admin::login_submit))
+        .route("/admin/logout", post(admin::logout))
+        .route("/admin/posts/new", get(admin::new_post_page).post(admin::create_post))
+        .route("/admin/posts/:id/edit", get(admin::edit_post_page).post(admin::update_post))
+        .route("/admin/posts/:id/delete", post(admin::delete_post))
         .nest_service("/static", ServeDir::new("static"))
         .layer(TraceLayer::new_for_http())
         .with_state(state);

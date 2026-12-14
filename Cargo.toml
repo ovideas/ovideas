@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 description = "Ovideas — Lightweight, fast, single-binary CMS built with Rust, Axum, SQLite, and Askama."
 license = "MIT"
-repository = "https://github.com/ovidemumtaz/ovideas"
+repository = "https://github.com/ovideas/ovideas"
 
 [dependencies]
 axum = "0.7"

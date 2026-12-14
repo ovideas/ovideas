@@ -25,3 +25,33 @@ pub struct PostDetail {
     pub category_name: Option<String>,
     pub author_name: String,
 }
+
+/// Row rendered in the admin dashboard table.
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct AdminPostRow {
+    pub id: i64,
+    pub title: String,
+    pub slug: String,
+    pub status: String,
+    pub category_name: Option<String>,
+    pub updated_at: String,
+}
+
+/// Editable post fields loaded into the admin post form.
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct EditablePost {
+    pub id: i64,
+    pub title: String,
+    pub slug: String,
+    pub excerpt: String,
+    pub content: String,
+    pub status: String,
+    pub category_id: Option<i64>,
+}
+
+/// Category option for dropdowns in the admin post form.
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct CategoryOption {
+    pub id: i64,
+    pub name: String,
+}

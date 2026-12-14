@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Masuk Admin — {{ site_name }}{% endblock %}
+
+{% block content %}
+<section class="admin-panel" style="max-width: 440px; margin: 3rem auto;">
+    <h1>Masuk Panel Admin</h1>
+    {% match error %}
+        {% when Some with (msg) %}
+            <div class="alert-error">{{ msg }}</div>
+        {% when None %}
+    {% endmatch %}
+    <form method="post" action="/admin/login">
+        <div class="form-group">
+            <label for="password">Password Admin</label>
+            <input type="password" id="password" name="password" required autofocus>
+        </div>
+        <button type="submit" class="btn">Masuk</button>
+    </form>
+</section>
+{% endblock %}

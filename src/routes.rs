@@ -13,6 +13,8 @@ use crate::models::{PostDetail, PostSummary};
 #[derive(Clone)]
 pub struct AppState {
     pub pool: SqlitePool,
+    pub admin_password: String,
+    pub session_token: String,
 }
 
 #[derive(Template)]
